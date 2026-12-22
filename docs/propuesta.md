@@ -104,6 +104,8 @@ supabase.from("pedidos").update({ estado: "en_cocina" }).eq("id", id);
 
 **Fotos:** carpeta `menu` de Storage, máximo 5 MB, en webp, avif, png o jpeg.
 
+**Conexión desde el navegador:** `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` solo existen en el servidor. El tablero las lee en un componente de servidor y se las pasa al de cliente. `SUPABASE_SECRET_KEY` nunca se pasa.
+
 **Primer usuario:** se crea en Authentication y se agrega así:
 
 ```sql

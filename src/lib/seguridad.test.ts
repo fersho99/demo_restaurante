@@ -18,7 +18,7 @@ describe("texto del cliente", () => {
 });
 
 it("solo usa fotos propias", () => {
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://x.supabase.co";
+  process.env.SUPABASE_URL = "https://x.supabase.co";
   expect(fotoPropia("/demo/mesa.webp")).toBeTruthy();
   expect(fotoPropia("https://x.supabase.co/storage/v1/object/public/menu/a.webp")).toBeTruthy();
   for (const u of ["https://otro.com/a.webp", "javascript:alert(1)", "//otro.com/a", "https://x.supabase.co.otro.com/a", null]) expect(fotoPropia(u)).toBeNull();

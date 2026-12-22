@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { SITIO } from "./src/lib/sitio";
 
-const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabase = process.env.SUPABASE_URL;
 
 const desarrollo = process.env.NODE_ENV === "development";
 
@@ -18,7 +19,7 @@ const csp = [
   "form-action 'self'",
   "frame-src 'none'",
   "frame-ancestors 'none'",
-  ...(process.env.SITIO_URL?.startsWith("https://") ? ["upgrade-insecure-requests"] : []),
+  ...(SITIO.startsWith("https://") ? ["upgrade-insecure-requests"] : []),
 ].map((d) => d.trim()).join("; ");
 
 const config: NextConfig = {

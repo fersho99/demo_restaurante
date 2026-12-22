@@ -20,8 +20,8 @@ const env = {
   ...process.env,
   PORT: puerto,
   SITIO_URL: process.env.SITIO_URL ?? `http://localhost:${puerto}`,
-  NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${puertoBase}`,
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: CLAVE_PUBLICA,
+  SUPABASE_URL: `http://127.0.0.1:${puertoBase}`,
+  SUPABASE_PUBLISHABLE_KEY: CLAVE_PUBLICA,
   SUPABASE_SECRET_KEY: CLAVE_SECRETA,
   REVALIDAR_SECRETO: "secreto-local-solo-para-pruebas",
 };

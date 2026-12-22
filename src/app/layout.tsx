@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { CSSProperties, ReactNode } from "react";
 import { textoSobre } from "@/lib/formato";
+import { SITIO } from "@/lib/sitio";
 import { obtenerNegocio } from "@/modulos/sucursal/consultas";
 import "./globals.css";
 
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const n = await obtenerNegocio();
   const imagenes = n.portada_url ? [{ url: `/_next/image?url=${encodeURIComponent(n.portada_url)}&w=1200&q=70`, alt: n.portada_alt }] : [];
   return {
-    metadataBase: new URL(process.env.SITIO_URL ?? "http://localhost:3000"),
+    metadataBase: new URL(SITIO),
     title: { default: `${n.nombre}, ${n.ciudad}`, template: `%s, ${n.nombre}` },
     description: n.descripcion,
     alternates: { canonical: "/" },

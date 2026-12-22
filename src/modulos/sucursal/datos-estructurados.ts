@@ -1,10 +1,11 @@
+import { SITIO } from "@/lib/sitio";
 import type { Platillo } from "@/modulos/menu/tipos";
 import type { Negocio } from "./consultas";
 import type { Horario } from "./horario";
 
 const DIAS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export function datosEstructurados(n: Negocio, horarios: Horario[], menu: Platillo[], sitio = process.env.SITIO_URL ?? "") {
+export function datosEstructurados(n: Negocio, horarios: Horario[], menu: Platillo[], sitio = SITIO) {
   const absoluta = (ruta: string) => (ruta.startsWith("/") ? sitio + ruta : ruta);
   const datos = {
     "@context": "https://schema.org",
