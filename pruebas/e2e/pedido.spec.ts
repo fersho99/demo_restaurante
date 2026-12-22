@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { abrirPedido, agregar, continuar, irAPagar, sql, telefono, test } from "./apoyo";
+import { abrirPedido, agregar, cabeEnPantalla, continuar, irAPagar, sql, telefono, test } from "./apoyo";
 
 test("pedido para recoger, de la carta al tablero", async ({ page }, info) => {
   const nombre = `Ana ${info.project.name}`;
@@ -130,6 +130,7 @@ test("el carrito sugiere acompañamientos y permite volver a los datos", async (
   await page.getByRole("checkbox").check();
   await page.screenshot({ path: `test-results/datos-${test.info().project.name}.png`, fullPage: true });
   await irAPagar(page);
+  await cabeEnPantalla(page, "main");
   await page.waitForTimeout(400);
   await page.screenshot({ path: `test-results/pago-${test.info().project.name}.png`, fullPage: true });
   await page.getByRole("button", { name: "Cambiar mis datos" }).click();

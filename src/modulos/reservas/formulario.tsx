@@ -3,18 +3,20 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { pesos } from "@/lib/formato";
 import { enlaceWhatsApp } from "@/lib/whatsapp";
+import { PagoSimulado, type Respuesta } from "@/modulos/pago/simulado";
 import { hora12, type Horario } from "@/modulos/sucursal/horario";
 import { Boton } from "@/ui/boton";
 import { enviarReserva } from "./acciones";
-import { mensajeReserva, PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
+import { type FalloReserva, mensajeReserva, PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
 import { fechaEn, fechaLarga, horasPara, sumarDias } from "./horas";
 
-type Props = { negocio: string; whatsapp: string; zonas: string[]; zonaHoraria: string; horarios: Horario[] };
-type Fallo = Extract<ResultadoReserva, { ok: false }>;
+type Props = { negocio: string; whatsapp: string; zonas: string[]; zonaHoraria: string; horarios: Horario[]; conAnticipo: boolean; condiciones: string };
 
 const CAMBIO = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.28, ease: [0.23, 1, 0.32, 1] } } as const;
 const sinCambios = () => () => {};
+const espera = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
 
 /** El formulario y su confirmación comparten la tarjeta. */
 export function FormularioReserva(props: Props) {
@@ -30,12 +32,16 @@ export function FormularioReserva(props: Props) {
   );
 }
 
-function Formulario({ zonas, zonaHoraria, horarios, onHecha }: Props & { onHecha: (r: ReservaHecha) => void }) {
+function Formulario({ zonas, zonaHoraria, horarios, conAnticipo, condiciones, onHecha }: Props & { onHecha: (r: ReservaHecha) => void }) {
   // La página es estática: "hoy" se sabe hasta que abre en el navegador.
   const hoy = useSyncExternalStore(sinCambios, () => fechaEn(zonaHoraria), () => "");
   const [horas, setHoras] = useState<string[]>();
   const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<Fallo>();
+  const [error, setError] = useState<FalloReserva>();
+  /** Con valor, la tarjeta muestra el pago en lugar de los datos. El total lo dice la base. */
+  const [anticipo, setAnticipo] = useState<{ total: number; personas: number }>();
+  const [tarjeta, setTarjeta] = useState<Respuesta>("aprobado");
+  const tituloPago = useRef<HTMLHeadingElement>(null);
   const formulario = useRef<HTMLFormElement>(null);
   const clave = useRef("");
   const enfocar = useRef(false);
@@ -46,6 +52,12 @@ function Formulario({ zonas, zonaHoraria, horarios, onHecha }: Props & { onHecha
     formulario.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-falla], [data-error]")?.focus();
   }, [error]);
 
+  useEffect(() => {
+    if (!anticipo) return;
+    tituloPago.current?.focus({ preventScroll: true });
+    tituloPago.current?.scrollIntoView({ block: "nearest" });
+  }, [anticipo]);
+
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (enviando) return;
@@ -55,23 +67,29 @@ function Formulario({ zonas, zonaHoraria, horarios, onHecha }: Props & { onHecha
     clave.current ||= crypto.randomUUID();
     setEnviando(true);
     setError(undefined);
+    const personas = Number(texto("personas"));
     let r: ResultadoReserva;
     try {
-      r = await enviarReserva({
+      // Un pago real tarda en responder: la simulación también.
+      [r] = await Promise.all([enviarReserva({
         clave: clave.current,
         nombre: texto("nombre"),
         telefono: texto("telefono"),
-        personas: Number(texto("personas")),
+        personas,
         fecha: texto("fecha"),
         hora: texto("hora"),
         zona: texto("zona"),
         aviso: (f.get("aviso") === "on") as true,
-      });
+        pago: anticipo && { anticipo: anticipo.total, respuesta: tarjeta },
+      }), anticipo && espera(1200)]);
     } catch {
       r = { ok: false, mensaje: "No hay conexión. Intenta de nuevo; tu reservación no se va a duplicar." };
     }
     setEnviando(false);
     if (r.ok) return onHecha(r.reserva);
+    if (r.anticipo) setAnticipo({ total: r.anticipo, personas });
+    if (r.campos) setAnticipo(undefined);
+    if (!r.mensaje) return;
     enfocar.current = true;
     setError(r);
   }
@@ -94,7 +112,8 @@ function Formulario({ zonas, zonaHoraria, horarios, onHecha }: Props & { onHecha
   });
 
   return (
-    <form ref={formulario} onSubmit={enviar} onChange={corregir} noValidate aria-label="Reservar mesa" className="grid gap-5">
+    <form ref={formulario} onSubmit={enviar} onChange={corregir} noValidate aria-label="Reservar mesa" className="grid grid-cols-1 gap-5">
+      <div hidden={!!anticipo} className="grid gap-5 [&[hidden]]:hidden">
       <div className="grid gap-5 sm:grid-cols-2">
         <Campo nombre="nombre" etiqueta="Nombre completo" fallas={fallas}>
           <input {...campo("nombre")} autoComplete="name" maxLength={80} />
@@ -125,19 +144,30 @@ function Formulario({ zonas, zonaHoraria, horarios, onHecha }: Props & { onHecha
         </label>
         <TextoError nombre="aviso" fallas={fallas} />
       </div>
+      </div>
+      {anticipo && (
+        <>
+          <div>
+            <h3 ref={tituloPago} tabIndex={-1} className="scroll-mt-28 font-titulo text-3xl leading-tight outline-none lg:text-4xl">Paga tu anticipo</h3>
+            <p className="mt-2 text-lg text-suave">{pesos(anticipo.total)} por {textoPersonas(anticipo.personas)}. {condiciones}</p>
+          </div>
+          <PagoSimulado elegida={tarjeta} onElegir={setTarjeta} deshabilitado={enviando} />
+        </>
+      )}
       {error && !fallas && <p role="alert" tabIndex={-1} data-error className="rounded-lg bg-error/10 p-4 font-semibold text-error">{error.mensaje}</p>}
-      <Boton type="submit" disabled={enviando} className="w-full">{enviando ? "Enviando tu reservación" : "Reservar mesa"}</Boton>
+      <Boton type="submit" disabled={enviando} className="w-full">{anticipo ? (enviando ? "Procesando el pago" : `Pagar ${pesos(anticipo.total)}`) : enviando ? "Revisando tu reservación" : conAnticipo ? "Continuar al anticipo" : "Reservar mesa"}</Boton>
+      {anticipo && <button type="button" disabled={enviando} onClick={() => { setError(undefined); setAnticipo(undefined); }} className="min-h-11 justify-self-center underline underline-offset-5 disabled:opacity-60">Cambiar mis datos</button>}
     </form>
   );
 }
 
-function Confirmacion({ reserva: r, negocio, whatsapp, onOtra }: Props & { reserva: ReservaHecha; onOtra: () => void }) {
+function Confirmacion({ reserva: r, negocio, whatsapp, condiciones, onOtra }: Props & { reserva: ReservaHecha; onOtra: () => void }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     titulo.current?.focus({ preventScroll: true });
     titulo.current?.scrollIntoView({ block: "nearest" });
   }, []);
-  const datos = [["A nombre de", r.nombre], ["Personas", textoPersonas(r.personas)], ["Fecha", fechaLarga(r.fecha)], ["Hora", hora12(r.hora)], ["Zona", r.zona]];
+  const datos = [["A nombre de", r.nombre], ["Personas", textoPersonas(r.personas)], ["Fecha", fechaLarga(r.fecha)], ["Hora", hora12(r.hora)], ["Zona", r.zona], ...(r.anticipo ? [["Anticipo simulado", pesos(r.anticipo)]] : [])];
   return (
     <div className="grid gap-6 py-4">
       <svg viewBox="0 0 48 48" aria-hidden className="size-14 fill-none stroke-sobre-acento stroke-[3.5] [stroke-linecap:round] [stroke-linejoin:round]">
@@ -156,6 +186,7 @@ function Confirmacion({ reserva: r, negocio, whatsapp, onOtra }: Props & { reser
           </div>
         ))}
       </dl>
+      {r.anticipo > 0 && condiciones && <p className="text-lg">{condiciones}</p>}
       <div className="grid gap-2">
         <Boton href={enlaceWhatsApp(whatsapp, mensajeReserva(r, negocio))} target="_blank" rel="noopener noreferrer" className="w-full">Confirmar por WhatsApp</Boton>
         <button type="button" onClick={onOtra} className="min-h-11 underline underline-offset-5">Hacer otra reservación</button>

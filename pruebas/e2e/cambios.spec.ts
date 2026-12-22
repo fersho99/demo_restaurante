@@ -80,9 +80,8 @@ test("versión Básica: menú y WhatsApp, sin fotos ni pedidos", async ({ page, 
   await page.screenshot({ path: "test-results/basico.png" });
 });
 
-test("sin pago anticipado se envía directo y se paga al recibir", async ({ page, request }) => {
+test("sin pago anticipado se envía directo y se paga al recibir, sin esperar a la caché", async ({ page }) => {
   await sql("update negocio set pago_anticipado = false");
-  await revalidar(request);
   await page.goto("/");
   await agregar(page, "Jugo de naranja");
   await continuar(page);

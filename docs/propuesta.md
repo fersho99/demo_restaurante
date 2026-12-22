@@ -2,7 +2,7 @@
 
 La web del cliente ya está programada. Cómo arrancarla está en el [README](../README.md); de dónde salen las fotos, en [fotos.md](fotos.md).
 
-- Esquema: `supabase/migrations/`, cuatro archivos que se aplican en orden
+- Esquema: `supabase/migrations/`, cinco archivos que se aplican en orden
 - Datos de ejemplo: `supabase/seed.sql`
 - Boceto aprobado: `docs/boceto-pagina.html`
 
@@ -154,7 +154,9 @@ Migración `20261223000000_reservaciones.sql`. La web llama a `crear_reservacion
 - El encargado puede editar en `negocio`: `acepta_reservaciones` (en falso se oculta la sección), `zonas_reserva` (de una a cuatro) y `reserva_texto`.
 - Se puede reservar desde hoy hasta 90 días, dentro del horario. La página ofrece cada media hora, hasta una hora antes de cerrar.
 - No controla cupo: el restaurante decide si confirma.
-- Errores: `reservas_pausadas`, `aviso_no_aceptado`, `zona_invalida`, `fecha_invalida`, `cerrado`, `demasiadas_reservas`, `datos_invalidos`.
+- **Anticipo** (migración `20261225000000_anticipo_reservaciones.sql`): con `negocio.anticipo_por_persona` mayor a cero, la reservación solo se guarda si el pago simulado pasa. El encargado edita ese monto y `anticipo_texto` (condiciones); solo funciona con `es_demo`.
+- **Para el tablero:** mostrar `reservaciones.anticipo` y `pago` para descontarlo de la cuenta. El personal no puede cambiarlos.
+- Errores: `reservas_pausadas`, `aviso_no_aceptado`, `zona_invalida`, `fecha_invalida`, `cerrado`, `demasiadas_reservas`, `datos_invalidos`, `anticipo_requerido` (el detalle trae el total).
 
 ## Pago antes de enviar (nuevo, 22 de diciembre)
 

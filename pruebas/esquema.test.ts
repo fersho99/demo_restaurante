@@ -171,14 +171,14 @@ it("todas las tablas tienen reglas de acceso", async () =>
 describe("crear_reservacion", () => {
   const reservar = async (cambios: object = {}) => {
     const { fecha } = await uno("select ((now() at time zone 'America/Hermosillo')::date + 5)::text fecha");
-    const datos = { clave_cliente: crypto.randomUUID(), nombre: "Ana Prueba", telefono: "6628000001", personas: 4, fecha, hora: "14:00", zona: "Terraza", acepta_aviso: true, ...cambios };
+    const datos = { clave_cliente: crypto.randomUUID(), nombre: "Ana Prueba", telefono: "6628000001", personas: 4, fecha, hora: "14:00", zona: "Terraza", acepta_aviso: true, pago: "simulado", anticipo_visto: 400, ...cambios };
     const r = await como("service_role", "", "select crear_reservacion($1) r", [JSON.stringify(datos)]);
     return { error: r.error, reserva: r.filas[0]?.r as { folio: number; repetida: boolean } };
   };
   it("guarda una vez aunque se reintente, y frena la cuarta del mismo teléfono", async () => {
     const clave_cliente = crypto.randomUUID();
     const [a, b] = [await reservar({ clave_cliente }), await reservar({ clave_cliente })];
-    expect(b.reserva).toEqual({ folio: a.reserva.folio, repetida: true });
+    expect(b.reserva).toEqual({ folio: a.reserva.folio, anticipo: 400, repetida: true });
     for (let i = 0; i < 2; i++) expect((await reservar()).error).toBeUndefined();
     expect((await reservar()).error).toBe("demasiadas_reservas");
   });
@@ -190,6 +190,9 @@ describe("crear_reservacion", () => {
     ["sin aviso", { acepta_aviso: false }, "aviso_no_aceptado"],
     ["sin zona", { zona: null }, "zona_invalida"],
     ["sin personas", { personas: null }, "personas"],
+    ["sin pagar el anticipo", { pago: null }, "anticipo_requerido"],
+    ["un anticipo de menos", { anticipo_visto: 1 }, "anticipo_requerido"],
+    ["un pago inventado", { pago: "pagado" }, "anticipo_requerido"],
     ["un teléfono falso", { telefono: "1234567890" }, "cliente_telefono"],
   ])("rechaza %s", async (_, cambios, esperado) => expect((await reservar({ telefono: "6628000002", ...cambios })).error).toContain(esperado));
   it("solo el personal las ve y solo cambia el estado", async () => {
@@ -198,6 +201,13 @@ describe("crear_reservacion", () => {
     expect((await como("authenticated", AJENO, "select * from reservaciones")).filas).toHaveLength(0);
     expect((await como("authenticated", COCINA, "update reservaciones set estado = 'confirmada' where folio = 1")).cambios).toBe(1);
     expect((await como("authenticated", ENCARGADO, "update reservaciones set personas = 1")).error).toMatch(/permission denied/);
+  });
+  it("sin anticipo se reserva sin pagar, y un negocio real no puede simularlo", async () => {
+    await expect(db.exec("update negocio set pago_anticipado = false, es_demo = false")).rejects.toThrow(/anticipo_solo_en_demo/);
+    await como("authenticated", ENCARGADO, "update negocio set anticipo_por_persona = 0");
+    const { reserva } = await reservar({ telefono: "6628000004", pago: null, anticipo_visto: null });
+    expect(await uno(`select anticipo::int, pago from reservaciones where folio = ${reserva.folio}`)).toEqual({ anticipo: 0, pago: null });
+    await como("authenticated", ENCARGADO, "update negocio set anticipo_por_persona = 100");
   });
   it("se pueden pausar", async () => {
     await como("authenticated", ENCARGADO, "update negocio set acepta_reservaciones = false");
@@ -225,7 +235,7 @@ describe("pago anticipado", () => {
     await db.exec("update negocio set pago_anticipado = true");
   });
   it("un negocio real no puede usar pagos simulados, y el personal no marca pagos", async () => {
-    await expect(db.exec("update negocio set es_demo = false")).rejects.toThrow(/pago_solo_en_demo/);
+    await expect(db.exec("update negocio set es_demo = false, anticipo_por_persona = 0")).rejects.toThrow(/pago_solo_en_demo/);
     expect((await como("authenticated", ENCARGADO, "update pedidos set pago = 'pagado'")).error).toMatch(/permission denied/);
     expect((await como("authenticated", ENCARGADO, "update negocio set pago_anticipado = false")).error).toMatch(/permission denied/);
   });

@@ -7,7 +7,7 @@ import { pesos, sumar } from "@/lib/formato";
 import { Boton } from "@/ui/boton";
 import { enviarPedido, revisarPedido } from "./acciones";
 import type { DatosPedido, Fallo, Resultado, Revision, TipoEntrega } from "./datos";
-import { PagoSimulado, type Respuesta } from "./pago";
+import { PagoSimulado, type Respuesta } from "@/modulos/pago/simulado";
 import { usePedido } from "./proveedor";
 
 type Props = { ofreceDomicilio: boolean; costoEnvio: number; aceptaPedidos: boolean; pagoAnticipado: boolean };
@@ -99,8 +99,8 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
   return (
     <>
     <h1 ref={titulo} tabIndex={-1} className="titulo-2 mb-8 outline-none">{pagando ? "Paga tu pedido" : "Datos del pedido"}</h1>
-    <div className="grid gap-10 lg:grid-cols-[1fr_400px] lg:gap-16">
-      <form ref={formulario} onSubmit={enviar} noValidate className="grid content-start gap-6">
+    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_400px] lg:gap-16">
+      <form ref={formulario} onSubmit={enviar} noValidate className="grid grid-cols-1 content-start gap-6">
         <div hidden={pagando} className="grid gap-6 [&[hidden]]:hidden">
         {mesa ? (
           <div className="flex flex-wrap items-center justify-between gap-x-5">

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pesos } from "@/lib/formato";
 import { limpiarTelefono } from "@/lib/telefono";
 import { limpiarLinea } from "@/lib/texto";
 import { hora12 } from "@/modulos/sucursal/horario";
@@ -17,11 +18,15 @@ export const esquemaReserva = z.object({
   hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Elige la hora."),
   zona: z.string().min(1, "Elige una zona.").max(40),
   aviso: z.literal(true, "Acepta el aviso de privacidad para reservar."),
+  /** Simulación: el total que vio el cliente y cómo respondió la tarjeta de prueba. Nunca viajan datos de tarjeta. */
+  pago: z.object({ anticipo: z.number().positive().max(1_000_000), respuesta: z.enum(["aprobado", "rechazado"]) }).optional(),
 });
 
 export type DatosReserva = Omit<z.input<typeof esquemaReserva>, "personas"> & { personas: number };
-export type ReservaHecha = { folio: number; nombre: string; personas: number; fecha: string; hora: string; zona: string };
-export type ResultadoReserva = { ok: true; reserva: ReservaHecha } | { ok: false; mensaje: string; campos?: Record<string, string> };
+export type ReservaHecha = { folio: number; nombre: string; personas: number; fecha: string; hora: string; zona: string; anticipo: number };
+/** `anticipo` llega cuando los datos están bien y solo falta pagar ese total. */
+export type FalloReserva = { ok: false; mensaje: string; campos?: Record<string, string>; anticipo?: number };
+export type ResultadoReserva = { ok: true; reserva: ReservaHecha } | FalloReserva;
 
 const MENSAJES: Record<string, string> = {
   reservas_pausadas: "Por ahora no estamos recibiendo reservaciones en línea. Llama al restaurante.",
@@ -29,12 +34,13 @@ const MENSAJES: Record<string, string> = {
   zona_invalida: "Esa zona ya no está disponible. Recarga la página y elige otra.",
   fecha_invalida: "Esa hora ya pasó o está muy lejos. Elige otra fecha.",
   cerrado: "A esa hora está cerrado. Elige otra.",
+  pago_rechazado: "La tarjeta fue rechazada. No se cobró ni se guardó tu reservación. Prueba con otra.",
   demasiadas_reservas: "Ya recibimos varias reservaciones tuyas. Espera unos minutos o llama al restaurante.",
 };
-export const falloReserva = (codigo: string): ResultadoReserva => ({
+export const falloReserva = (codigo: string): FalloReserva => ({
   ok: false,
   mensaje: MENSAJES[codigo] ?? "No se pudo guardar tu reservación. Intenta de nuevo o llama al restaurante.",
 });
 
 export const mensajeReserva = (r: ReservaHecha, negocio: string) =>
-  [`Hola, ${negocio}. Quiero confirmar mi reservación ${r.folio}.`, `A nombre de ${r.nombre}`, textoPersonas(r.personas), `${fechaLarga(r.fecha)}, ${hora12(r.hora)}`, r.zona].join("\n");
+  [`Hola, ${negocio}. Quiero confirmar mi reservación ${r.folio}.`, `A nombre de ${r.nombre}`, textoPersonas(r.personas), `${fechaLarga(r.fecha)}, ${hora12(r.hora)}`, r.zona, ...(r.anticipo ? [`Anticipo: ${pesos(r.anticipo)} (pago simulado)`] : [])].join("\n");

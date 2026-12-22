@@ -26,6 +26,6 @@ it("limpia los datos y marca todos los errores juntos", () => {
 });
 
 it("arma el mensaje de WhatsApp", () =>
-  expect(mensajeReserva({ folio: 3, nombre: "Ana", personas: 8, fecha: "2027-01-04", hora: "20:00", zona: "Terraza" }, "Siete Sahuaros")).toBe(
-    "Hola, Siete Sahuaros. Quiero confirmar mi reservación 3.\nA nombre de Ana\n8 o más personas\nlunes 4 de enero, 8 p.m.\nTerraza",
+  expect(mensajeReserva({ folio: 3, nombre: "Ana", personas: 8, fecha: "2027-01-04", hora: "20:00", zona: "Terraza", anticipo: 800 }, "Siete Sahuaros")).toBe(
+    "Hola, Siete Sahuaros. Quiero confirmar mi reservación 3.\nA nombre de Ana\n8 o más personas\nlunes 4 de enero, 8 p.m.\nTerraza\nAnticipo: $800 (pago simulado)",
   ));

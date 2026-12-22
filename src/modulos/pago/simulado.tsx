@@ -14,7 +14,7 @@ type Props = { elegida: Respuesta; onElegir: (r: Respuesta) => void; deshabilita
 export function PagoSimulado({ elegida, onElegir, deshabilitado }: Props) {
   const { final } = TARJETAS.find((t) => t.respuesta === elegida)!;
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <p className="rounded-lg bg-acento/10 p-4"><strong>Pago simulado.</strong> No se cobra nada y no se piden datos de tu tarjeta.</p>
       <div aria-hidden className="flex aspect-[1.586] w-full max-w-[360px] flex-col justify-between justify-self-center rounded-2xl bg-linear-to-br from-oscuro-claro to-oscuro p-6 text-white shadow-profunda sm:justify-self-start">
         <span className="flex items-start justify-between">

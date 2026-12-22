@@ -35,6 +35,9 @@ export type Negocio = {
   acepta_reservaciones?: boolean;
   zonas_reserva?: string[];
   reserva_texto?: string;
+  /** Faltan mientras no se aplique la migración de anticipo: se reserva sin pagar. */
+  anticipo_por_persona?: number;
+  anticipo_texto?: string;
   /** Falta mientras no se aplique la migración de pago: se paga al recibir. */
   pago_anticipado?: boolean;
   color_oscuro: string;
@@ -48,7 +51,7 @@ async function leerNegocio(fresco: boolean): Promise<Negocio> {
 }
 
 export const obtenerNegocio = cache(() => leerNegocio(false));
-/** Sin caché, para dar al cliente el teléfono vigente cuando ya hizo un pedido. */
+/** Sin caché, para las páginas del pedido: el pago, el envío y el teléfono deben ser los vigentes. */
 export const obtenerNegocioActual = cache(() => leerNegocio(true));
 
 export const obtenerHorarios = cache(async (): Promise<Horario[]> => {

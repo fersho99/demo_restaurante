@@ -3,12 +3,12 @@
 
 insert into public.negocio (
   nombre, descripcion, telefono, whatsapp, calle, colonia, ciudad, estado, codigo_postal,
-  latitud, longitud, version, color_oscuro, color_acento, pago_anticipado, es_demo, exigir_horario, costo_envio, aviso_privacidad, aviso_version,
+  latitud, longitud, version, color_oscuro, color_acento, pago_anticipado, anticipo_por_persona, es_demo, exigir_horario, costo_envio, aviso_privacidad, aviso_version,
   portada_url, portada_alt, lugar_url, lugar_alt, lugar_titulo
 ) values (
   'Siete Sahuaros', 'Asador sonorense en el centro de Hermosillo.',
   '6620000000', '526620000000', 'Calle Ejemplo 123', 'Centro', 'Hermosillo', 'Sonora', '83000',
-  29.072967, -110.955919, 'avanzado', '#1c1917', '#b5431a', true, true, false, 35,
+  29.072967, -110.955919, 'avanzado', '#1c1917', '#b5431a', true, 100, true, false, 35,
   'Texto provisional. El aviso definitivo debe revisarlo el responsable de los datos antes de publicar.', 'demo-1',
   '/demo/mesa.webp', 'Mesa de madera con costilla en sartén de hierro, T-bone rebanado, tacos y carne deshebrada',
   '/demo/terraza.webp', 'Terraza del restaurante con mesas de madera y plantas colgantes',
@@ -98,6 +98,6 @@ begin
 end;
 $$;
 
-insert into public.reservaciones (cliente_nombre, cliente_telefono, personas, fecha, hora, zona, aviso_version, clave_cliente, estado) values
-  ('Cliente Cinco', '6620000003', 4, current_date + 2, '20:00', 'Terraza', 'demo-1', '00000000-0000-4000-8000-000000000005', 'pendiente'),
-  ('Cliente Seis', '6620000004', 8, current_date + 3, '14:30', 'Salón interior', 'demo-1', '00000000-0000-4000-8000-000000000006', 'confirmada');
+insert into public.reservaciones (cliente_nombre, cliente_telefono, personas, fecha, hora, zona, aviso_version, clave_cliente, estado, anticipo, pago) values
+  ('Cliente Cinco', '6620000003', 4, current_date + 2, '20:00', 'Terraza', 'demo-1', '00000000-0000-4000-8000-000000000005', 'pendiente', 400, 'simulado'),
+  ('Cliente Seis', '6620000004', 8, current_date + 3, '14:30', 'Salón interior', 'demo-1', '00000000-0000-4000-8000-000000000006', 'confirmada', 800, 'simulado');

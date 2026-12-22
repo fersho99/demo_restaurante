@@ -43,3 +43,13 @@ export async function irAPagar(page: Page) {
   await page.getByRole("button", { name: "Continuar al pago" }).click();
   await expect(page.getByRole("heading", { name: "Paga tu pedido" })).toBeFocused();
 }
+
+/** Nada del bloque se sale de la pantalla, ni en el teléfono más angosto. */
+export async function cabeEnPantalla(page: Page, bloque: string) {
+  const antes = page.viewportSize()!;
+  for (const width of [320, antes.width]) {
+    await page.setViewportSize({ ...antes, width });
+    const fuera = () => page.locator(bloque).evaluate((b) => [b, ...b.querySelectorAll("*")].filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length);
+    await expect.poll(fuera, { message: `a ${width} px` }).toBe(0);
+  }
+}
