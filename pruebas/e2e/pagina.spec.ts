@@ -1,0 +1,60 @@
+import { expect } from "@playwright/test";
+import { test } from "./apoyo";
+
+test("se acomoda en todos los tamaños", async ({ page }, info) => {
+  test.skip(info.project.name !== "escritorio", "recorre los tamaños por su cuenta");
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [430, 932], [600, 900], [768, 1024], [844, 390], [900, 700], [1024, 768], [1366, 768], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    const fallas = await page.evaluate(() => {
+      const f: string[] = [];
+      if (document.documentElement.scrollWidth > innerWidth) f.push("desborde horizontal");
+      const rango = document.createRange();
+      rango.selectNodeContents(document.querySelector("h1")!);
+      const h1 = rango.getBoundingClientRect();
+      if (h1.right > innerWidth - 6) f.push(`título cortado ${Math.round(h1.right - innerWidth)}`);
+      if (h1.top < 58) f.push(`título bajo la barra ${Math.round(h1.top)}`);
+      document.querySelectorAll("[data-plato]").forEach((e, i) => {
+        const r = e.getBoundingClientRect();
+        if (r.top < 62 || r.bottom > innerHeight || r.right > innerWidth) f.push(`plato ${i} fuera: ${Math.round(r.top)} ${Math.round(r.bottom)}`);
+      });
+      document.querySelectorAll("button, nav a").forEach((e) => {
+        const r = e.getBoundingClientRect();
+        if (r.width && r.height < 44) f.push(`${e.textContent}: mide ${r.height}`);
+      });
+      return f;
+    });
+    expect.soft(fallas, `${width} x ${height}`).toEqual([]);
+  }
+});
+
+test("al bajar recorre la mesa y se puede agregar desde ahí", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-foto][data-activa]")).toBeAttached();
+  await page.evaluate(() => scrollTo(0, (document.querySelector<HTMLElement>("#inicio")!.offsetHeight - innerHeight) * ((0.1 + 1.25) / 6)));
+  const plato = page.locator('[data-plato="0"]');
+  await expect(plato).toBeVisible();
+  await expect(plato).toHaveCSS("opacity", "1");
+  await plato.getByRole("button", { name: /Agregar/ }).click();
+  await expect(plato.getByText("1", { exact: true })).toBeVisible();
+});
+
+test("con movimiento reducido la portada queda fija", async ({ browser }) => {
+  const page = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
+  await page.goto("/");
+  await page.waitForTimeout(1200);
+  expect(await page.evaluate(() => [document.querySelector<HTMLElement>("#inicio")!.offsetHeight === innerHeight, !document.querySelector("[data-activa]")])).toEqual([true, true]);
+});
+
+test("datos para buscadores, demo sin indexar y rutas protegidas", async ({ page, request }) => {
+  await page.goto("/");
+  const datos = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  expect(datos).toMatchObject({ "@type": "Restaurant", name: "Siete Sahuaros" });
+  expect(datos.hasMenu.hasMenuSection).toHaveLength(3);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  await expect(page.getByText("Demo con contenido ficticio.").first()).toBeAttached();
+  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
+  expect((await request.get("/pedido/00000000-0000-4000-8000-000000000000")).status()).toBe(404);
+  expect((await request.post("/api/revalidar")).status()).toBe(401);
+  expect(await page.content()).not.toContain("local-secreta");
+});

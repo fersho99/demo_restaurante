@@ -1,0 +1,175 @@
+# Plantilla de restaurantes: diseño y contrato
+
+La web del cliente ya está programada. Cómo arrancarla está en el [README](../README.md); de dónde salen las fotos, en [fotos.md](fotos.md).
+
+- Esquema: `supabase/migrations/`, dos archivos que se aplican en orden
+- Datos de ejemplo: `supabase/seed.sql`
+- Boceto aprobado: `docs/boceto-pagina.html`
+
+Marca ficticia del demo: Siete Sahuaros, asador en Hermosillo.
+
+## Páginas
+
+| Ruta | Qué hace | Acción principal | Básico | Avanzado |
+|---|---|---|---|---|
+| `/` | Portada con recorrido, menú, promociones, ubicación y horario | Agregar (en Básico, pedir por WhatsApp) | Sí, sin fotos, recorrido ni promociones | Sí |
+| `/pedido` | Forma de entrega, datos, notas y aviso de privacidad | Enviar pedido | No | Sí |
+| `/pedido/[token]` | Confirmación con folio, estado y resumen | Enviar por WhatsApp | No | Sí |
+| `/aviso-de-privacidad` | Texto del aviso | Ninguna | Sí | Sí |
+
+El pedido se revisa en un panel que se abre sobre la página, con cantidades y notas por platillo. En celular, una barra inferior muestra el total mientras se elige.
+
+Navegación:
+
+- Básico: Menú, Ubicación.
+- Avanzado: Menú, Promociones, Ubicación y horario, Mi pedido.
+- Premier: no se programa. Sucursales, hora de recogida, reportes y lealtad van solo en la presentación de ventas.
+
+La versión se lee de `negocio.version`. No basta con ocultar enlaces: en Básico las rutas de pedido responden 404 y la base rechaza pedidos.
+
+## Cómo viaja un pedido
+
+1. El cliente arma el pedido. Se guarda en su teléfono, así que recargar no lo borra.
+2. Al enviar, el servidor de la web llama a `crear_pedido`. La base calcula precios, revisa agotados, mesa y aviso, y guarda todo o nada.
+3. El tablero lo recibe en tiempo real como `recibido`.
+4. La pantalla de confirmación ofrece "Enviar por WhatsApp" con el mensaje ya escrito.
+
+WhatsApp no se envía solo. Un enlace de WhatsApp siempre necesita que el cliente toque enviar; hacerlo automático requiere la API de WhatsApp Business, que tiene costo y trámite. El pedido ya está en el tablero aunque el cliente no toque ese botón.
+
+### Mesa por QR
+
+`?mesa=5` se lee en el navegador, así la página sigue siendo estática. Queda guardada durante la visita, y el formulario muestra "Mesa 5" y solo pide nombre. Cualquiera puede escribir otra mesa en la dirección, por lo que el personal confirma al llevar el pedido. Un código secreto por mesa se puede agregar después sin romper nada.
+
+### Agotado al momento
+
+1. Cuando cambia el menú, un webhook de Supabase pide a la web regenerar la portada. No hay que volver a publicar el sitio ni hacer nada desde el tablero.
+2. Las páginas ya abiertas vuelven a consultar disponibilidad y precio al regresar a la pestaña y al abrir el pedido.
+3. `crear_pedido` tiene la última palabra: un platillo agotado nunca entra.
+
+La portada también se regenera cada hora, para que cambien las promociones de un día a otro.
+
+## Esquema
+
+```mermaid
+erDiagram
+  categorias ||--o{ platillos : agrupa
+  platillos ||--o{ promociones : tiene
+  mesas ||--o{ pedidos : recibe
+  pedidos ||--|{ pedido_partidas : contiene
+  platillos ||--o{ pedido_partidas : aparece_en
+  pedidos ||--|{ pedido_eventos : registra
+  personal }o--|| auth_users : es
+```
+
+`negocio` (una sola fila) y `horarios` guardan los datos generales. Cada columna que no es obvia lleva su comentario en el SQL.
+
+### Quién puede hacer qué
+
+| | Visitante | Cocina | Encargado |
+|---|---|---|---|
+| Ver menú, horarios, mesas y promociones activas | Sí | Sí | Sí |
+| Ver lo oculto | No | Sí | Sí |
+| Editar menú, promociones, mesas, horarios y datos del negocio | No | No | Sí |
+| Ver pedidos | Solo el suyo, con su token | Sí | Sí |
+| Cambiar el estado de un pedido | No | Sí | Sí |
+| Cambiar importes o borrar pedidos | No | No | No |
+| Cambiar la versión contratada | No | No | No, lo hace Onvexa |
+
+Tener cuenta no basta: el usuario debe estar en `personal` y activo.
+
+## Contrato para el tablero (Jeshua)
+
+**Estados:** `recibido`, `en_cocina`, `listo`, `entregado`, `cancelado`. La base no obliga un orden, para poder corregir un toque equivocado. El orden lo marca la interfaz.
+
+**Escuchar pedidos nuevos:** suscribirse a `INSERT` y `UPDATE` de `pedidos`. El aviso no trae las partidas; hay que pedirlas por `pedido_id`:
+
+```ts
+supabase.from("pedidos")
+  .select("*, mesas(numero, nombre), pedido_partidas(*)")
+  .not("estado", "in", "(entregado,cancelado)")
+  .order("creado_en");
+```
+
+**Cambiar estado:** actualizar solo `estado`. Cualquier otra columna da error de permisos. El historial con hora y autor se llena solo en `pedido_eventos`.
+
+```ts
+supabase.from("pedidos").update({ estado: "en_cocina" }).eq("id", id);
+```
+
+**Agotado y oculto son distintos:** `disponible = false` lo muestra como agotado. `activo = false` lo quita del menú.
+
+**Destacados (cambió el 22 de diciembre):** ya no existen las columnas `hero_*`. Para marcar `destacado = true` deben tener valor `foco_x`, `foco_y` y `foco_ancho`: el centro y el ancho del platillo dentro de la foto de portada, de 0 a 1. Si falta uno, la base responde con el error `destacado_completo`. En el tablero basta con que el encargado toque el platillo sobre la foto. La portada hace el recorrido con dos o más destacados disponibles.
+
+**Portada y lugar:** `negocio` tiene `portada_url`, `portada_alt`, `lugar_url`, `lugar_alt` y `lugar_titulo`, editables por el encargado. `color_oscuro` y `color_acento` solo los cambia Onvexa.
+
+**Fotos:** carpeta `menu` de Storage, máximo 5 MB, en webp, avif, png o jpeg.
+
+**Primer usuario:** se crea en Authentication y se agrega así:
+
+```sql
+insert into public.personal (usuario_id, nombre, rol) values ('<id del usuario>', 'Encargado demo', 'encargado');
+```
+
+**No llamar desde el tablero:** `crear_pedido` y `consultar_pedido` son del servidor de la web.
+
+### Errores de `crear_pedido`
+
+`platillo_agotado`, `platillo_no_existe`, `precio_cambio`, `mesa_invalida`, `sin_domicilio`, `cerrado`, `pedidos_pausados`, `aviso_no_aceptado`, `version_sin_pedidos`, `datos_invalidos`, `demasiados_pedidos`.
+
+### Validaciones que el tablero debe respetar
+
+La base las rechaza con el nombre de la regla:
+
+| Regla | Qué pide |
+|---|---|
+| `foto_platillo`, `foto_promocion`, `fotos_negocio` | Dirección `https://` o `/demo/`. La web solo muestra fotos del bucket `menu` |
+| `precio_razonable` | Menor a $100,000 |
+| `textos_platillo` | Nombre de 1 a 80 caracteres, descripción de hasta 300 |
+| `textos_promocion` | Título de 1 a 80, descripción de hasta 200 |
+| `nombre_categoria` | De 1 a 60 |
+| `telefono_negocio` | 10 dígitos, sin lada de país |
+| `numero_de_mesa` | Menor a 10,000 |
+| `aviso_para_pedidos` | Aviso de privacidad de al menos 100 caracteres para recibir pedidos |
+
+El nombre, la dirección y las notas los escribe cualquier persona: muéstralos siempre como texto, nunca como HTML. Si se exportan a Excel, antepón un apóstrofo a lo que empiece con `=`, `+`, `-` o `@`.
+
+## Seguridad
+
+- **Pedidos masivos:** en 10 minutos se aceptan hasta 3 por teléfono, 10 por mesa y 20 por conexión. Ese último es alto porque los clientes comparten el Wi-Fi del local. No se guarda la IP, solo una huella cifrada que se borra al recibir pedidos del día siguiente.
+- **Datos del cliente:** se validan en el servidor y otra vez en la base. Se quitan caracteres invisibles, y el nombre siempre queda en una línea.
+- **Pedidos ajenos:** solo se ven con su llave aleatoria. Esa página no se guarda en caché ni se indexa.
+- **Cabeceras:** política de contenido, HSTS, bloqueo de marcos y permisos del navegador, en `next.config.ts`. La política permite scripts en línea porque la página es estática; si algún día se agregan scripts de terceros, hay que declararlos ahí.
+- **Puertos:** `npm run dev` y `npm run demo` solo se abren a la propia computadora. `npm run demo:telefono` abre la web a la red local, nunca la base.
+
+Después de aprobarlo, el esquema solo crece: se agregan columnas o tablas, no se renombran ni se quitan.
+
+## Portada
+
+Una sola fotografía de la mesa llena la pantalla. Al bajar, la cámara se acerca a cada platillo destacado y muestra su nombre, precio y botón.
+
+- La primera foto es ligera y aparece sin esperar al código. La versión con más detalle y la animación se cargan después.
+- En celular el recorrido mide cerca de tres pantallas; en escritorio, cinco.
+- Con movimiento reducido, o con menos de dos destacados, queda la portada fija.
+- El nombre del restaurante ajusta su tamaño para llenar el ancho.
+- El texto de los botones se elige solo, claro u oscuro, según el color del restaurante.
+- La promoción de hoy va primero, con su foto o la del platillo. Las de otros días se anuncian, pero no se pueden agregar.
+
+### Reglas de diseño para todas las pantallas
+
+No usar: flechas en los botones, puntos entre palabras, etiquetas o pastillas arriba de los títulos, fondos crema, una palabra en cursiva en el título, destellos, todo en tarjetas, tarjetas con icono en fila, secciones numeradas, puntos verdes que parpadean, brillos borrosos detrás del título, bordes de color a la izquierda, secciones que aparecen al bajar, fondos de puntitos, datos inventados ni frases de dos palabras.
+
+## Calendario
+
+| Fecha | Entrega |
+|---|---|
+| 22 dic | Web programada y probada con la base local |
+| 23 y 24 dic | Proyecto de Supabase, primera publicación y prueba en teléfonos reales |
+| 26 al 28 dic | Envío del pedido, probado contra el tablero de Jeshua |
+| 29 y 30 dic | Correcciones de la prueba en teléfonos y contenido definitivo |
+| 31 dic y 2 ene | Repetir medición y accesibilidad ya publicado |
+| 3 ene | Ensayo completo y correcciones |
+| 4 ene | Demo |
+
+## Fuera de alcance
+
+Pagos en línea, Mercado Pago, NFC, inventario y punto de venta. Ninguno aparece en la web.

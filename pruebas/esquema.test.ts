@@ -1,0 +1,169 @@
+import type { PGlite } from "@electric-sql/pglite";
+import { beforeAll, describe, expect, it } from "vitest";
+import { crearBase } from "../herramientas/base-local.mjs";
+
+const ENCARGADO = "11111111-1111-4111-8111-111111111111";
+const COCINA = "22222222-2222-4222-8222-222222222222";
+const AJENO = "33333333-3333-4333-8333-333333333333";
+
+let db: PGlite;
+let ids: Record<string, string>;
+
+type Salida = { filas: Record<string, unknown>[]; cambios?: number; error?: string };
+async function como(rol: string, usuario: string, sql: string, valores?: unknown[]): Promise<Salida> {
+  await db.exec(`set request.jwt.claim.sub = '${usuario}'; set role ${rol}`);
+  try {
+    const r = await db.query<Record<string, unknown>>(sql, valores);
+    return { filas: r.rows, cambios: r.affectedRows };
+  } catch (e) {
+    return { filas: [], error: (e as Error).message };
+  } finally {
+    await db.exec("reset role");
+  }
+}
+const anon = (sql: string) => como("anon", "", sql);
+const uno = async (sql: string) => (await db.query<Record<string, unknown>>(sql)).rows[0]!;
+
+const T_BONE = "t-bone-rebanado";
+type Creado = { id: string; token: string; total: number; repetido: boolean };
+async function crear(cambios: object = {}) {
+  const datos = {
+    clave_cliente: crypto.randomUUID(), nombre: "Ana Prueba", tipo_entrega: "mesa", mesa: 5, acepta_aviso: true,
+    partidas: [{ platillo_id: ids[T_BONE], cantidad: 2 }], total_visto: 778, ...cambios,
+  };
+  const r = await como("service_role", "", "select crear_pedido($1) r", [JSON.stringify(datos)]);
+  return { error: r.error, pedido: r.filas[0]?.r as Creado };
+}
+
+beforeAll(async () => {
+  db = await crearBase();
+  await db.exec(`insert into auth.users values ('${ENCARGADO}'), ('${COCINA}'), ('${AJENO}');
+    insert into personal (usuario_id, nombre, rol) values ('${ENCARGADO}', 'E', 'encargado'), ('${COCINA}', 'C', 'cocina')`);
+  ids = Object.fromEntries((await db.query<{ slug: string; id: string }>("select slug, id from platillos")).rows.map((p) => [p.slug, p.id]));
+});
+
+describe("visitante", () => {
+  it("ve el menú", async () => expect((await anon("select * from menu_publico")).filas).toHaveLength(9));
+  it.each([
+    "select * from pedidos", "select * from pedido_partidas", "select * from personal", "select * from pedido_eventos",
+    "update platillos set precio = 1", "insert into pedidos (folio) values (default)",
+    "select crear_pedido('{}')", "select consultar_pedido(gen_random_uuid())",
+  ])("no puede: %s", async (sql) => expect((await anon(sql)).error).toMatch(/permission denied/));
+});
+
+describe("tablero", () => {
+  it("una cuenta que no es del personal no ve ni cambia nada", async () => {
+    expect((await como("authenticated", AJENO, "select * from pedidos")).filas).toHaveLength(0);
+    expect((await como("authenticated", AJENO, "update platillos set precio = 1")).cambios).toBe(0);
+  });
+  it("cocina cambia el estado y queda en el historial", async () => {
+    expect((await como("authenticated", COCINA, "select * from pedidos")).filas).toHaveLength(4);
+    expect((await como("authenticated", COCINA, "update pedidos set estado = 'en_cocina' where folio = 1")).cambios).toBe(1);
+    expect((await uno("select cambiado_por from pedido_eventos where pedido_id = (select id from pedidos where folio = 1) order by id desc")).cambiado_por).toBe(COCINA);
+  });
+  it("cocina no cambia importes ni el menú", async () => {
+    expect((await como("authenticated", COCINA, "update pedidos set subtotal = 1")).error).toBeTruthy();
+    expect((await como("authenticated", COCINA, "update platillos set disponible = false")).cambios).toBe(0);
+  });
+  it("encargado edita el negocio, pero no la versión ni los colores", async () => {
+    expect((await como("authenticated", ENCARGADO, "update negocio set costo_envio = 35, lugar_titulo = lugar_titulo")).cambios).toBe(1);
+    expect((await como("authenticated", ENCARGADO, "update negocio set version = 'premier'")).error).toBeTruthy();
+    expect((await como("authenticated", ENCARGADO, "update negocio set color_acento = '#ffffff'")).error).toBeTruthy();
+  });
+  it("un destacado necesita su lugar en la foto", async () =>
+    expect((await como("authenticated", ENCARGADO, "update platillos set destacado = true where slug = 'camotes-asados'")).error).toMatch(/destacado_completo/));
+  it("lo oculto solo lo ve el personal", async () => {
+    await como("authenticated", ENCARGADO, "update platillos set activo = false where slug = 'agua-de-pina'");
+    expect((await anon("select * from platillos where slug = 'agua-de-pina'")).filas).toHaveLength(0);
+    expect((await como("authenticated", COCINA, "select * from platillos where slug = 'agua-de-pina'")).filas).toHaveLength(1);
+  });
+});
+
+describe("crear_pedido", () => {
+  it("reintentar no duplica", async () => {
+    const clave_cliente = crypto.randomUUID();
+    const [a, b] = [await crear({ clave_cliente }), await crear({ clave_cliente })];
+    expect(a.error).toBeUndefined();
+    expect(b.pedido).toMatchObject({ id: a.pedido.id, repetido: true });
+  });
+  it.each<[string, () => object, string]>([
+    ["agotado", () => ({ partidas: [{ platillo_id: ids["cebolla-curtida"], cantidad: 1 }], total_visto: 35 }), "platillo_agotado"],
+    ["oculto", () => ({ partidas: [{ platillo_id: ids["agua-de-pina"], cantidad: 1 }], total_visto: 49 }), "platillo_no_existe"],
+    ["precio manipulado", () => ({ total_visto: 2 }), "precio_cambio"],
+    ["sin aviso", () => ({ acepta_aviso: false }), "aviso_no_aceptado"],
+    ["mesa inexistente", () => ({ mesa: 99 }), "mesa_invalida"],
+    ["cantidad cero", () => ({ partidas: [{ platillo_id: ids[T_BONE], cantidad: 0 }] }), "datos_invalidos"],
+    ["cantidad negativa", () => ({ partidas: [{ platillo_id: ids[T_BONE], cantidad: -1 }] }), "datos_invalidos"],
+    ["sin partidas", () => ({ partidas: [] }), "datos_invalidos"],
+    ["recoger sin teléfono", () => ({ tipo_entrega: "recoger" }), "telefono_segun_entrega"],
+    ["domicilio sin dirección", () => ({ tipo_entrega: "domicilio", telefono: "6620000009", total_visto: 813 }), "direccion_segun_entrega"],
+    ["sin nombre", () => ({ nombre: null }), "cliente_nombre"],
+    ["sin tipo", () => ({ tipo_entrega: null }), "datos_invalidos"],
+  ])("rechaza %s y no guarda nada", async (_, cambios, esperado) => {
+    const antes = (await uno("select count(*) c from pedidos")).c;
+    expect((await crear(cambios())).error).toContain(esperado);
+    expect((await uno("select count(*) c from pedidos")).c).toBe(antes);
+  });
+  it("se consulta con su token", async () => {
+    const { pedido } = await crear();
+    const r = await como("service_role", "", "select consultar_pedido($1) r", [pedido.token]);
+    expect(r.filas[0]!.r).toMatchObject({ total: 778, mesa: 5, estado: "recibido" });
+  });
+  it("en Básico no entran pedidos", async () => {
+    await db.exec("update negocio set version = 'basico'");
+    expect((await crear()).error).toBe("version_sin_pedidos");
+    await db.exec("update negocio set version = 'avanzado'");
+  });
+});
+
+describe("seguridad", () => {
+  const recoger = (telefono: string, extra: object = {}) => crear({ tipo_entrega: "recoger", mesa: null, telefono, ...extra });
+  const telefono = (n: number) => `66299${String(n).padStart(5, "0")}`;
+
+  it("frena el cuarto pedido seguido del mismo teléfono, pero no un reintento", async () => {
+    const clave_cliente = crypto.randomUUID();
+    for (const extra of [{ clave_cliente }, {}, {}]) expect((await recoger(telefono(1), extra)).error).toBeUndefined();
+    expect((await recoger(telefono(1))).error).toBe("demasiados_pedidos");
+    expect((await recoger(telefono(1), { clave_cliente })).pedido.repetido).toBe(true);
+    await db.exec(`update pedidos set creado_en = now() - interval '11 minutes' where cliente_telefono = '${telefono(1)}'`);
+    expect((await recoger(telefono(1))).error).toBeUndefined();
+  });
+  it("frena una avalancha desde la misma conexión aunque cambie de teléfono", async () => {
+    for (let i = 0; i < 20; i++) expect((await recoger(telefono(100 + i), { origen: "a" })).error).toBeUndefined();
+    expect((await recoger(telefono(200), { origen: "a" })).error).toBe("demasiados_pedidos");
+    expect((await recoger(telefono(201), { origen: "b" })).error).toBeUndefined();
+  });
+  it("frena una avalancha a una mesa", async () => {
+    for (let i = 0; i < 10; i++) expect((await crear({ mesa: 8 })).error).toBeUndefined();
+    expect((await crear({ mesa: 8 })).error).toBe("demasiados_pedidos");
+  });
+  it("borra las huellas del día anterior", async () => {
+    await db.exec("update privado.envios set creado_en = now() - interval '25 hours'");
+    await recoger(telefono(300), { origen: "c" });
+    expect((await uno("select count(*)::int c from privado.envios")).c).toBe(1);
+  });
+  it.each(["anon", "authenticated", "service_role"])("%s no llega a las funciones ni huellas internas", async (rol) => {
+    expect((await como(rol, ENCARGADO, "select privado.guardar_pedido('{}')")).error).toMatch(/permission denied/);
+    expect((await como(rol, ENCARGADO, "select * from privado.envios")).error).toMatch(/permission denied/);
+  });
+  it("el nombre no puede llevar renglones y el teléfono debe ser válido", async () => {
+    expect((await crear({ nombre: "Ana\nTotal: $1" })).error).toMatch(/nombre_sin_control/);
+    expect((await recoger("0000000000")).error).toMatch(/telefono_mexicano/);
+  });
+  it.each([
+    ["foto ajena sin https", "update platillos set imagen_url = 'javascript:alert(1)'", /foto_platillo/],
+    ["precio absurdo", "update platillos set precio = 999999", /precio_razonable/],
+    ["quitar el aviso con pedidos activos", "update negocio set aviso_privacidad = ''", /aviso_para_pedidos/],
+    ["teléfono con letras", "update negocio set telefono = 'llámanos'", /telefono_negocio/],
+  ])("el encargado no puede: %s", async (_, sql, error) => expect((await como("authenticated", ENCARGADO, sql)).error).toMatch(error));
+});
+
+it.each([
+  ["2027-01-04 10:00-07", true], ["2027-01-04 23:00-07", false], ["2027-01-04 05:00+00", false], ["2027-01-05 04:30+00", true],
+])("horario de Hermosillo: %s", async (momento, abierto) => expect((await uno(`select esta_abierto('${momento}') x`)).x).toBe(abierto));
+
+it("todos los días hay exactamente una promoción con precio", async () =>
+  expect((await db.query("select 1 from menu_publico where precio < precio_regular")).rows).toHaveLength(1));
+
+it("todas las tablas tienen reglas de acceso", async () =>
+  expect((await db.query("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity")).rows).toEqual([]));

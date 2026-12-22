@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-oscuro: var(--oscuro);
+  --color-oscuro-claro: color-mix(in srgb, var(--oscuro) 84%, white);
+  --color-acento: var(--acento);
+  --color-acento-fuerte: color-mix(in srgb, var(--acento) 78%, white);
+  --color-sobre-acento: var(--sobre-acento);
+  --color-acento-en-oscuro: color-mix(in srgb, var(--acento) 80%, white);
+  --color-suave: #62564e;
+  --color-niebla: #f1eeec;
+  --color-error: #a3200d;
+  --font-titulo: var(--fuente-titulo), Georgia, serif;
+  --font-sans: var(--fuente-texto), system-ui, sans-serif;
+}
+
+@layer base {
+  html { scroll-padding-top: 84px; -webkit-tap-highlight-color: transparent; }
+  body { font-size: 1.0625rem; line-height: 1.5; color: var(--oscuro); background: #fff; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, summary, label { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--acento); outline-offset: 3px; box-shadow: 0 0 0 3px var(--oscuro); }
+  ::selection { background: var(--acento); color: var(--sobre-acento); }
+}
+
+@layer components {
+  .titulo-2 { font-family: var(--fuente-titulo), Georgia, serif; font-size: clamp(2.25rem, 4.6vw, 4rem); line-height: 1.05; }
+  /* 16px o más: con menos, iPhone acerca la página al tocar el campo. */
+  .campo { width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 8px; border: 1px solid #8d817a; background: #fff; font-size: 1.0625rem; }
+  .campo::placeholder { color: #766a62; }
+  .campo[aria-invalid="true"] { border: 2px solid var(--color-error); }
+
+  .panel { margin: auto auto 0; width: 100%; max-width: 560px; max-height: 90svh; padding: 22px 20px 24px; border-radius: 18px 18px 0 0; background: #fff; color: var(--oscuro); overscroll-behavior: contain;
+    translate: 0 0; transition: translate .32s cubic-bezier(.32,.72,0,1), overlay .32s allow-discrete, display .32s allow-discrete; }
+  .panel:not([open]) { translate: 0 100%; }
+  .panel::backdrop { background: rgb(20 12 8 / .6); }
+  @starting-style { .panel[open] { translate: 0 100%; } }
+  @media (min-width: 768px) {
+    .panel { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; padding: 30px; border-radius: 18px 0 0 18px; }
+    .panel:not([open]) { translate: 100% 0; }
+    @starting-style { .panel[open] { translate: 100% 0; } }
+  }
+
+  .resumen { transition: translate .3s cubic-bezier(.23,1,.32,1); }
+  @starting-style { .resumen { translate: 0 160%; } }
+  .panel[open] ~ .resumen { visibility: hidden; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .llama { animation: llama linear both; animation-timeline: view(); }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) { .panel, .resumen { transition: none; } }
+}
+
+@keyframes llama { from { translate: 0 -4%; } to { translate: 0 4%; } }
