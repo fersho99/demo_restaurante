@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { crearBase } from "../herramientas/base-local.mjs";
@@ -42,8 +43,16 @@ beforeAll(async () => {
   ids = Object.fromEntries((await db.query<{ slug: string; id: string }>("select slug, id from platillos")).rows.map((p) => [p.slug, p.id]));
 });
 
+it("el menú ampliado se puede correr dos veces y cada foto existe", async () => {
+  await db.exec("update platillos set precio = 1 where slug = 'pan-de-la-casa'");
+  await db.exec(readFileSync("supabase/demo-menu-ampliado.sql", "utf8"));
+  expect(await uno("select count(*)::int c, min(precio)::int precio from platillos")).toEqual({ c: 32, precio: 1 });
+  await db.exec("update platillos set precio = 59 where slug = 'pan-de-la-casa'");
+  for (const { imagen_url } of (await db.query<{ imagen_url: string }>("select imagen_url from platillos")).rows) expect(existsSync(`public${imagen_url}`), imagen_url).toBe(true);
+});
+
 describe("visitante", () => {
-  it("ve el menú", async () => expect((await anon("select * from menu_publico")).filas).toHaveLength(9));
+  it("ve el menú", async () => expect((await anon("select * from menu_publico")).filas).toHaveLength(32));
   it.each([
     "select * from pedidos", "select * from pedido_partidas", "select * from personal", "select * from pedido_eventos",
     "update platillos set precio = 1", "insert into pedidos (folio) values (default)",

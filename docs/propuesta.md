@@ -3,7 +3,7 @@
 La web del cliente ya está programada. Cómo arrancarla está en el [README](../README.md); de dónde salen las fotos, en [fotos.md](fotos.md).
 
 - Esquema: `supabase/migrations/`, cinco archivos que se aplican en orden
-- Datos de ejemplo: `supabase/seed.sql`
+- Datos de ejemplo: `supabase/seed.sql` y después `supabase/demo-menu-ampliado.sql`
 - Boceto aprobado: `docs/boceto-pagina.html`
 
 Marca ficticia del demo: Siete Sahuaros, asador en Hermosillo.

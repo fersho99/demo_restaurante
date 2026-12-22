@@ -6,7 +6,7 @@ import type { EstadoPlatillo } from "@/modulos/menu/tipos";
 import { actualizar, leerActual, leerMesa, leerServidor, olvidarMesa, suscribir, vaciar } from "./almacen";
 import { cambiarCantidad, cambiarNotas } from "./carrito";
 
-export type ProductoPedido = EstadoPlatillo & { nombre: string; imagen_url: string | null; complemento: boolean };
+export type ProductoPedido = EstadoPlatillo & { nombre: string; imagen_url: string | null; categoria: string; complemento: boolean };
 export type Linea = ProductoPedido & { cantidad: number; notas: string; importe: number };
 
 function useEstadoPedido(productos: ProductoPedido[]) {
@@ -49,7 +49,10 @@ function useEstadoPedido(productos: ProductoPedido[]) {
       return [{ ...actual, cantidad: x.cantidad, notas: x.notas, importe: importe(actual.precio, x.cantidad) }];
     });
     const enCarrito = new Set(lineas.map((l) => l.id));
-    const sugerencias = productos.map((p) => ({ ...p, ...estadoDe(p.id) })).filter((p) => p.complemento && p.disponible && !enCarrito.has(p.id)).slice(0, 3);
+    const libres = productos.map((p) => ({ ...p, ...estadoDe(p.id) })).filter((p) => p.complemento && p.disponible && !enCarrito.has(p.id));
+    // Una de cada categoría antes de repetir: entrada, acompañamiento, postre y bebida.
+    const turnos = [...Map.groupBy(libres, (p) => p.categoria).values()].flatMap((lista) => lista.map((p, turno) => ({ p, turno })));
+    const sugerencias = turnos.sort((a, b) => a.turno - b.turno).slice(0, 4).map(({ p }) => p);
     const pedibles = lineas.filter((l) => l.disponible);
     return {
       clave: carrito.clave,

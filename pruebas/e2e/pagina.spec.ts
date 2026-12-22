@@ -89,7 +89,7 @@ test("datos para buscadores, demo sin indexar y rutas protegidas", async ({ page
   await page.goto("/");
   const datos = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
   expect(datos).toMatchObject({ "@type": "Restaurant", name: "Siete Sahuaros" });
-  expect(datos.hasMenu.hasMenuSection).toHaveLength(3);
+  expect(datos.hasMenu.hasMenuSection).toHaveLength(5);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(page.getByText("Demo con contenido ficticio.").first()).toBeAttached();
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");

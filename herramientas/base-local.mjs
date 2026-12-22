@@ -26,6 +26,6 @@ export async function crearBase() {
   for (const archivo of (await readdir(new URL("migrations/", raiz))).sort()) {
     await db.exec(await readFile(new URL(`migrations/${archivo}`, raiz), "utf8"));
   }
-  await db.exec(await readFile(new URL("seed.sql", raiz), "utf8"));
+  for (const datos of ["seed.sql", "demo-menu-ampliado.sql"]) await db.exec(await readFile(new URL(datos, raiz), "utf8"));
   return db;
 }

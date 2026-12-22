@@ -116,10 +116,10 @@ test("el carrito sugiere acompañamientos y permite volver a los datos", async (
   await agregar(page, "T-bone rebanado");
   await abrirPedido(page);
   const panel = page.getByRole("dialog");
-  await panel.getByRole("button", { name: "Agregar Camotes asados" }).click();
-  await expect(panel.locator("[data-total]")).toContainText("$474");
-  await expect(panel.locator('[data-renglon="Camotes asados"]')).toBeVisible();
-  await expect(panel.getByRole("button", { name: "Agregar Cebolla curtida" })).toHaveCount(0);
+  await panel.getByRole("button", { name: "Agregar Ensalada de achicoria" }).click();
+  await expect(panel.locator("[data-total]")).toContainText("$534");
+  await expect(panel.locator('[data-renglon="Ensalada de achicoria"]')).toBeVisible();
+  for (const n of ["Nachos gratinados", "Camotes asados", "Pastel de chocolate", "Agua de piña"]) await expect(panel.getByRole("button", { name: `Agregar ${n}` })).toBeVisible();
   await page.screenshot({ path: `test-results/carrito-${test.info().project.name}.png` });
   // Mientras se cierra conserva su acomodo en columna.
   expect(await page.locator("dialog.panel").evaluate((d: HTMLDialogElement) => { d.close(); const e = getComputedStyle(d); return [e.display, e.flexDirection]; })).toEqual(["flex", "column"]);
