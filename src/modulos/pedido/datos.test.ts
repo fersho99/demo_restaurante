@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { esquemaPedido, fallo, limpiarTelefono } from "./datos";
+import { limpiarTelefono } from "@/lib/telefono";
+import { esquemaPedido, fallo } from "./datos";
 import { mensajeWhatsApp } from "./mensaje";
 
 const base = {

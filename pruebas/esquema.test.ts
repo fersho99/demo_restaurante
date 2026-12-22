@@ -167,3 +167,41 @@ it("todos los días hay exactamente una promoción con precio", async () =>
 
 it("todas las tablas tienen reglas de acceso", async () =>
   expect((await db.query("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity")).rows).toEqual([]));
+
+describe("crear_reservacion", () => {
+  const reservar = async (cambios: object = {}) => {
+    const { fecha } = await uno("select ((now() at time zone 'America/Hermosillo')::date + 5)::text fecha");
+    const datos = { clave_cliente: crypto.randomUUID(), nombre: "Ana Prueba", telefono: "6628000001", personas: 4, fecha, hora: "14:00", zona: "Terraza", acepta_aviso: true, ...cambios };
+    const r = await como("service_role", "", "select crear_reservacion($1) r", [JSON.stringify(datos)]);
+    return { error: r.error, reserva: r.filas[0]?.r as { folio: number; repetida: boolean } };
+  };
+  it("guarda una vez aunque se reintente, y frena la cuarta del mismo teléfono", async () => {
+    const clave_cliente = crypto.randomUUID();
+    const [a, b] = [await reservar({ clave_cliente }), await reservar({ clave_cliente })];
+    expect(b.reserva).toEqual({ folio: a.reserva.folio, repetida: true });
+    for (let i = 0; i < 2; i++) expect((await reservar()).error).toBeUndefined();
+    expect((await reservar()).error).toBe("demasiadas_reservas");
+  });
+  it.each<[string, object, string]>([
+    ["una fecha pasada", { fecha: "2020-01-06" }, "fecha_invalida"],
+    ["una fecha muy lejana", { fecha: "2099-01-05" }, "fecha_invalida"],
+    ["una hora con el restaurante cerrado", { hora: "03:00" }, "cerrado"],
+    ["una zona que no existe", { zona: "Azotea" }, "zona_invalida"],
+    ["sin aviso", { acepta_aviso: false }, "aviso_no_aceptado"],
+    ["sin zona", { zona: null }, "zona_invalida"],
+    ["sin personas", { personas: null }, "personas"],
+    ["un teléfono falso", { telefono: "1234567890" }, "cliente_telefono"],
+  ])("rechaza %s", async (_, cambios, esperado) => expect((await reservar({ telefono: "6628000002", ...cambios })).error).toContain(esperado));
+  it("solo el personal las ve y solo cambia el estado", async () => {
+    expect((await anon("select * from reservaciones")).error).toMatch(/permission denied/);
+    expect((await anon("select crear_reservacion('{}')")).error).toMatch(/permission denied/);
+    expect((await como("authenticated", AJENO, "select * from reservaciones")).filas).toHaveLength(0);
+    expect((await como("authenticated", COCINA, "update reservaciones set estado = 'confirmada' where folio = 1")).cambios).toBe(1);
+    expect((await como("authenticated", ENCARGADO, "update reservaciones set personas = 1")).error).toMatch(/permission denied/);
+  });
+  it("se pueden pausar", async () => {
+    await como("authenticated", ENCARGADO, "update negocio set acepta_reservaciones = false");
+    expect((await reservar({ telefono: "6628000003" })).error).toBe("reservas_pausadas");
+    await como("authenticated", ENCARGADO, "update negocio set acepta_reservaciones = true");
+  });
+});

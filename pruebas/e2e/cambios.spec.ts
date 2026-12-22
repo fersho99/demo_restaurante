@@ -7,7 +7,7 @@ const revalidar = (request: import("@playwright/test").APIRequestContext) =>
   request.post("/api/revalidar", { headers: { authorization: "Bearer secreto-local-solo-para-pruebas" } });
 
 async function restablecer(request: import("@playwright/test").APIRequestContext) {
-  await sql("update negocio set version = 'avanzado'");
+  await sql("update negocio set version = 'avanzado', whatsapp = '526620000000'");
   await sql("update platillos set disponible = true, precio = 85 where slug = 'camotes-asados'");
   await sql("update platillos set precio = 55 where slug = 'jugo-de-naranja'");
   await revalidar(request);
@@ -73,7 +73,26 @@ test("versión Básica: menú y WhatsApp, sin fotos ni pedidos", async ({ page, 
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Pedir T-bone rebanado por WhatsApp" })).toHaveAttribute("href", /wa\.me/);
   await expect(page.getByRole("button", { name: /Mi pedido/ })).toHaveCount(0);
-  await expect(page.locator("#promociones, #especialidad, main img")).toHaveCount(0);
+  await expect(page.locator("#promociones, #reservar, [data-foto], main img")).toHaveCount(0);
   expect((await request.get("/pedido")).status()).toBe(404);
   await page.screenshot({ path: "test-results/basico.png" });
+});
+
+test("con las reservaciones en pausa no aparecen la sección ni el enlace", async ({ page, request }) => {
+  await sql("update negocio set acepta_reservaciones = false");
+  await revalidar(request);
+  await page.goto("/");
+  await expect(page.locator('#reservar, a[href="/#reservar"]')).toHaveCount(0);
+  await sql("update negocio set acepta_reservaciones = true");
+  await revalidar(request);
+});
+
+test("al cambiar el WhatsApp, la confirmación usa el nuevo sin esperar", async ({ page }) => {
+  const [p] = await sql("select token_seguimiento t from pedidos where estado = 'recibido' limit 1");
+  const enlace = page.getByRole("link", { name: "Enviar también por WhatsApp" });
+  await page.goto(`/pedido/${p!.t}`);
+  await expect(enlace).toHaveAttribute("href", /526620000000/);
+  await sql("update negocio set whatsapp = '526620000099'");
+  await page.reload();
+  await expect(enlace).toHaveAttribute("href", /526620000099/);
 });

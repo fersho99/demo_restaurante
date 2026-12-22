@@ -27,7 +27,11 @@ export function Elemento({ children, className }: { children: ReactNode; classNa
   return <m.li data-aparece className={className} variants={elemento}>{children}</m.li>;
 }
 
-/** Un bloque suelto que aparece al llegar a él. */
-export function Aparece({ children, className }: { children: ReactNode; className?: string }) {
-  return <m.div data-aparece className={className} variants={elemento} initial="oculto" whileInView="visible" viewport={{ once: true, margin: "0px 0px -60px" }}>{children}</m.div>;
+/** Lo mismo para bloques que no son una lista. */
+export function Cascada({ children, className }: { children: ReactNode; className?: string }) {
+  return <m.div className={className} variants={grupo} initial="oculto" whileInView="visible" viewport={{ once: true, margin: "0px 0px -60px" }}>{children}</m.div>;
+}
+
+export function Bloque({ children, className }: { children: ReactNode; className?: string }) {
+  return <m.div data-aparece className={className} variants={elemento}>{children}</m.div>;
 }

@@ -31,15 +31,23 @@ export type Negocio = {
   lugar_url: string | null;
   lugar_alt: string;
   lugar_titulo: string;
+  /** Faltan mientras no se aplique la migración de reservaciones: la sección queda oculta. */
+  acepta_reservaciones?: boolean;
+  zonas_reserva?: string[];
+  reserva_texto?: string;
   color_oscuro: string;
   color_acento: string;
 };
 
-export const obtenerNegocio = cache(async (): Promise<Negocio> => {
-  const { data, error } = await clientePublico().from("negocio").select("*").single();
+async function leerNegocio(fresco: boolean): Promise<Negocio> {
+  const { data, error } = await clientePublico({ fresco }).from("negocio").select("*").single();
   if (error) throw new Error(`No se pudo leer el negocio: ${error.message}`);
   return { ...data, portada_url: fotoPropia(data.portada_url), lugar_url: fotoPropia(data.lugar_url) };
-});
+}
+
+export const obtenerNegocio = cache(() => leerNegocio(false));
+/** Sin caché, para dar al cliente el teléfono vigente cuando ya hizo un pedido. */
+export const obtenerNegocioActual = cache(() => leerNegocio(true));
 
 export const obtenerHorarios = cache(async (): Promise<Horario[]> => {
   const { data, error } = await clientePublico().from("horarios").select("dia,abre,cierra").order("dia").order("abre");

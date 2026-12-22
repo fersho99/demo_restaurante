@@ -16,9 +16,9 @@ export function BotonPedido() {
   const contador = useAnimationControls();
   const previas = useRef(piezas);
 
-  // Solo late cuando el visitante agrega; al recuperar un pedido guardado no hay aviso.
+  // Late cuando el visitante cambia su pedido; al recuperar un pedido guardado no hay aviso.
   useEffect(() => {
-    if (aviso && piezas > previas.current) void contador.start({ scale: [1, 1.4, 1], transition: { duration: 0.35 } });
+    if (aviso && piezas !== previas.current) void contador.start({ scale: [1, 1.4, 1], transition: { duration: 0.35 } });
     previas.current = piezas;
   }, [piezas, aviso, contador]);
 

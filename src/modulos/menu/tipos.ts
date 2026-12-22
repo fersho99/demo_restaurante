@@ -11,6 +11,9 @@ export type Platillo = {
   precio: number;
   destacado: boolean;
   destacado_orden: number;
+  foco_x: number | null;
+  foco_y: number | null;
+  foco_ancho: number | null;
 };
 
 /** Lo que puede cambiar con la página abierta. */

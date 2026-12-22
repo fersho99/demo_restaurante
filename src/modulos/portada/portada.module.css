@@ -1,18 +1,37 @@
-.seccion { position: relative; height: 100svh; overflow: hidden; background: var(--oscuro); color: #fff; }
-.foto { position: absolute; inset: 0; }
+.seccion { height: 100svh; background: var(--oscuro); color: #fff; }
+.cuadro { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.foto { position: absolute; inset: 0; transform-origin: 0 0; }
 .foto img { width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 28% 0; }
-.sombra { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, color-mix(in srgb, var(--oscuro) 94%, transparent), color-mix(in srgb, var(--oscuro) 58%, transparent) 34%, transparent 64%); }
+.foto[data-activa] { inset: 0 auto auto 0; will-change: transform; }
+.foto[data-activa] img { object-fit: fill; }
+
+.sombra { position: absolute; inset: 0; pointer-events: none; }
+.inicio { background: linear-gradient(to top, color-mix(in srgb, var(--oscuro) 94%, transparent), color-mix(in srgb, var(--oscuro) 58%, transparent) 34%, transparent 64%); }
+.izq, .der { opacity: 0; background: linear-gradient(to top, color-mix(in srgb, var(--oscuro) 97%, transparent) 20%, color-mix(in srgb, var(--oscuro) 74%, transparent) 40%, transparent 60%); }
+
 .titulo { font-size: calc(var(--ancho-palabra) * 1vw); line-height: .88; letter-spacing: -.025em; margin-left: -.04em; }
+.plato { position: absolute; inset: auto 20px 28px; visibility: hidden; opacity: 0; }
 
 @media (max-width: 899px) {
+  .foto[data-activa]::after { content: ""; position: absolute; inset: 90% 0 -2px; background: linear-gradient(transparent, var(--oscuro) 92%); }
   :global(body:has([data-resumen])) .portada { bottom: 68px; }
+  :global(body:has([data-resumen])) .plato { bottom: 88px; }
 }
 @media (min-width: 900px) {
   .foto img { object-position: 50% 0; }
   .titulo { font-size: calc(var(--ancho-linea) * 1vw); white-space: nowrap; }
   .titulo span { display: inline; }
+  .izq { background: linear-gradient(to right, color-mix(in srgb, var(--oscuro) 95%, transparent) 12%, color-mix(in srgb, var(--oscuro) 74%, transparent) 34%, transparent 58%); }
+  .der { background: linear-gradient(to left, color-mix(in srgb, var(--oscuro) 95%, transparent) 12%, color-mix(in srgb, var(--oscuro) 74%, transparent) 34%, transparent 58%); }
+  .plato { inset: 50% auto auto 5vw; width: 32vw; translate: 0 -50%; }
+  .platoDer { left: 64vw; }
 }
 @media (max-height: 480px) {
   .titulo { font-size: min(11vw, calc(var(--ancho-linea) * .85vw)); white-space: nowrap; }
   .titulo span { display: inline; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* En celular el recorrido es más corto para llegar antes al menú. */
+  .recorrido { height: calc(100svh + var(--paradas) * 75svh); }
+  @media (min-width: 900px) { .recorrido { height: calc(100svh + var(--paradas) * 125svh); } }
 }

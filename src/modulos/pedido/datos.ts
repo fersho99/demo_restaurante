@@ -1,13 +1,11 @@
 import { z } from "zod";
+import { limpiarTelefono } from "@/lib/telefono";
 import { limpiarLinea, limpiarParrafo } from "@/lib/texto";
 
 export type TipoEntrega = "mesa" | "recoger" | "domicilio";
 export type EstadoPedido = "recibido" | "en_cocina" | "listo" | "entregado" | "cancelado";
 
 const opcional = (max: number) => z.string().max(max * 2).transform(limpiarParrafo).pipe(z.string().max(max, `Máximo ${max} caracteres.`)).default("");
-
-/** Acepta 662 123 4567, (662) 123-4567 o +52 662 123 4567. */
-export const limpiarTelefono = (t: string) => t.replace(/\D/g, "").replace(/^521?(?=\d{10}$)/, "");
 
 const campos = z.object({
   clave: z.uuid(),

@@ -43,7 +43,7 @@ from (values
 ) as v (categoria, slug, nombre, descripcion, precio, orden, disponible, alt)
 join public.categorias c on c.slug = v.categoria;
 
--- El primer destacado es la especialidad de la casa. foco_* ubica el platillo dentro de /demo/mesa.webp; la base lo exige.
+-- Paradas del recorrido: dónde está cada platillo dentro de /demo/mesa.webp.
 update public.platillos p set
   destacado = true, destacado_orden = v.orden, foco_x = v.x, foco_y = v.y, foco_ancho = v.ancho
 from (values
@@ -97,3 +97,7 @@ begin
   end loop;
 end;
 $$;
+
+insert into public.reservaciones (cliente_nombre, cliente_telefono, personas, fecha, hora, zona, aviso_version, clave_cliente, estado) values
+  ('Cliente Cinco', '6620000003', 4, current_date + 2, '20:00', 'Terraza', 'demo-1', '00000000-0000-4000-8000-000000000005', 'pendiente'),
+  ('Cliente Seis', '6620000004', 8, current_date + 3, '14:30', 'Salón interior', 'demo-1', '00000000-0000-4000-8000-000000000006', 'confirmada');

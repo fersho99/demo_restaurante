@@ -6,7 +6,7 @@ import { obtenerPedido } from "@/modulos/pedido/consultas";
 import type { EstadoPedido } from "@/modulos/pedido/datos";
 import { entrega, mensajeWhatsApp } from "@/modulos/pedido/mensaje";
 import { Seguimiento } from "@/modulos/pedido/seguimiento";
-import { obtenerNegocio } from "@/modulos/sucursal/consultas";
+import { obtenerNegocioActual } from "@/modulos/sucursal/consultas";
 import { Boton } from "@/ui/boton";
 
 // La dirección lleva el token del cliente: no se indexa ni se comparte al salir del sitio.
@@ -22,7 +22,7 @@ const ESTADOS: Record<EstadoPedido, string> = {
 };
 
 export default async function PedidoEnviado({ params }: PageProps<"/pedido/[token]">) {
-  const [p, n] = await Promise.all([obtenerPedido((await params).token), obtenerNegocio()]);
+  const [p, n] = await Promise.all([obtenerPedido((await params).token), obtenerNegocioActual()]);
   if (!p) notFound();
   const abierto = p.estado !== "entregado" && p.estado !== "cancelado";
   return (

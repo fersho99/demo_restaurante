@@ -1,0 +1,201 @@
+"use client";
+
+import { AnimatePresence } from "motion/react";
+import * as m from "motion/react-m";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { enlaceWhatsApp } from "@/lib/whatsapp";
+import { hora12, type Horario } from "@/modulos/sucursal/horario";
+import { Boton } from "@/ui/boton";
+import { enviarReserva } from "./acciones";
+import { mensajeReserva, PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
+import { fechaEn, fechaLarga, horasPara, sumarDias } from "./horas";
+
+type Props = { negocio: string; whatsapp: string; zonas: string[]; zonaHoraria: string; horarios: Horario[] };
+type Fallo = Extract<ResultadoReserva, { ok: false }>;
+
+const CAMBIO = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.28, ease: [0.23, 1, 0.32, 1] } } as const;
+const sinCambios = () => () => {};
+
+/** El formulario y su confirmación comparten la tarjeta. */
+export function FormularioReserva(props: Props) {
+  const [hecha, setHecha] = useState<ReservaHecha>();
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {hecha ? (
+        <m.div key="hecha" {...CAMBIO}><Confirmacion reserva={hecha} {...props} onOtra={() => setHecha(undefined)} /></m.div>
+      ) : (
+        <m.div key="formulario" {...CAMBIO}><Formulario {...props} onHecha={setHecha} /></m.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function Formulario({ zonas, zonaHoraria, horarios, onHecha }: Props & { onHecha: (r: ReservaHecha) => void }) {
+  // La página es estática: "hoy" se sabe hasta que abre en el navegador.
+  const hoy = useSyncExternalStore(sinCambios, () => fechaEn(zonaHoraria), () => "");
+  const [horas, setHoras] = useState<string[]>();
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<Fallo>();
+  const formulario = useRef<HTMLFormElement>(null);
+  const clave = useRef("");
+  const enfocar = useRef(false);
+
+  useEffect(() => {
+    if (!error || !enfocar.current) return;
+    enfocar.current = false;
+    formulario.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-falla], [data-error]")?.focus();
+  }, [error]);
+
+  async function enviar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (enviando) return;
+    const f = new FormData(e.currentTarget);
+    const texto = (n: string) => String(f.get(n) ?? "");
+    // La misma clave en cada intento: si se cae la conexión, no se reserva dos veces.
+    clave.current ||= crypto.randomUUID();
+    setEnviando(true);
+    setError(undefined);
+    let r: ResultadoReserva;
+    try {
+      r = await enviarReserva({
+        clave: clave.current,
+        nombre: texto("nombre"),
+        telefono: texto("telefono"),
+        personas: Number(texto("personas")),
+        fecha: texto("fecha"),
+        hora: texto("hora"),
+        zona: texto("zona"),
+        aviso: (f.get("aviso") === "on") as true,
+      });
+    } catch {
+      r = { ok: false, mensaje: "No hay conexión. Intenta de nuevo; tu reservación no se va a duplicar." };
+    }
+    setEnviando(false);
+    if (r.ok) return onHecha(r.reserva);
+    enfocar.current = true;
+    setError(r);
+  }
+
+  const fallas = error?.campos;
+  /** Al corregir un campo se quita su aviso, sin esperar a enviar otra vez. */
+  function corregir(e: FormEvent<HTMLFormElement>) {
+    const { name } = e.target as HTMLInputElement;
+    if (!error?.campos?.[name]) return;
+    const campos = { ...error.campos };
+    delete campos[name];
+    setError(Object.keys(campos).length ? { ...error, campos } : undefined);
+  }
+  const campo = (nombre: string) => ({
+    id: `reserva-${nombre}`,
+    name: nombre,
+    className: "campo",
+    "aria-invalid": !!fallas?.[nombre] || undefined,
+    "aria-describedby": fallas?.[nombre] ? `reserva-${nombre}-error` : undefined,
+  });
+
+  return (
+    <form ref={formulario} onSubmit={enviar} onChange={corregir} noValidate aria-label="Reservar mesa" className="grid gap-5">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Campo nombre="nombre" etiqueta="Nombre completo" fallas={fallas}>
+          <input {...campo("nombre")} autoComplete="name" maxLength={80} />
+        </Campo>
+        <Campo nombre="telefono" etiqueta="Teléfono (WhatsApp)" fallas={fallas}>
+          <input {...campo("telefono")} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="662 123 4567" maxLength={20} />
+        </Campo>
+      </div>
+      <Opciones nombre="personas" titulo="Personas" fallas={fallas} className="grid-cols-4" opciones={PERSONAS.map((n) => ({ valor: String(n), texto: n === 8 ? "8+" : String(n), leido: textoPersonas(n) }))} />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Campo nombre="fecha" etiqueta="Fecha" fallas={fallas}>
+          <input {...campo("fecha")} type="date" min={hoy || undefined} max={hoy ? sumarDias(hoy, 90) : undefined} onChange={(e) => setHoras(e.target.value ? horasPara(e.target.value, horarios, zonaHoraria) : undefined)} />
+        </Campo>
+        <Campo nombre="hora" etiqueta="Hora" fallas={fallas}>
+          <select key={horas?.join()} {...campo("hora")} defaultValue="">
+            <option value="" disabled>{!horas ? "Primero elige la fecha" : horas.length ? "Elige la hora" : "Sin horario ese día"}</option>
+            {horas?.map((h) => <option key={h} value={h}>{hora12(h)}</option>)}
+          </select>
+        </Campo>
+      </div>
+      <Opciones nombre="zona" titulo="Zona preferida" fallas={fallas} className="grid-cols-2" opciones={zonas.map((z) => ({ valor: z, texto: z }))} />
+      <div>
+        <label className="flex items-start gap-3 py-2">
+          <input type="checkbox" name="aviso" className="mt-0.5 size-6 shrink-0 accent-oscuro" aria-invalid={!!fallas?.aviso || undefined} aria-describedby={fallas?.aviso ? "reserva-aviso-error" : undefined} />
+          <span>
+            Leí y acepto el <a href="/aviso-de-privacidad" target="_blank" className="underline underline-offset-4">aviso de privacidad</a>.
+          </span>
+        </label>
+        <TextoError nombre="aviso" fallas={fallas} />
+      </div>
+      {error && !fallas && <p role="alert" tabIndex={-1} data-error className="rounded-lg bg-error/10 p-4 font-semibold text-error">{error.mensaje}</p>}
+      <Boton type="submit" disabled={enviando} className="w-full">{enviando ? "Enviando tu reservación" : "Reservar mesa"}</Boton>
+    </form>
+  );
+}
+
+function Confirmacion({ reserva: r, negocio, whatsapp, onOtra }: Props & { reserva: ReservaHecha; onOtra: () => void }) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titulo.current?.focus({ preventScroll: true });
+    titulo.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  const datos = [["A nombre de", r.nombre], ["Personas", textoPersonas(r.personas)], ["Fecha", fechaLarga(r.fecha)], ["Hora", hora12(r.hora)], ["Zona", r.zona]];
+  return (
+    <div className="grid gap-6 py-4">
+      <svg viewBox="0 0 48 48" aria-hidden className="size-14 fill-none stroke-sobre-acento stroke-[3.5] [stroke-linecap:round] [stroke-linejoin:round]">
+        <circle cx="24" cy="24" r="24" className="fill-acento stroke-none" />
+        <m.path d="M14.5 24.5l6.5 6.5 12.5-14" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.2, ease: "easeOut" }} />
+      </svg>
+      <div>
+        <h3 ref={titulo} tabIndex={-1} className="scroll-mt-28 font-titulo text-3xl leading-tight outline-none lg:text-4xl">Recibimos tu reservación</h3>
+        <p className="mt-2 text-lg text-suave">Es la número {r.folio}. Falta que el restaurante la confirme.</p>
+      </div>
+      <dl className="grid gap-3 rounded-2xl bg-papel p-5 text-lg">
+        {datos.map(([nombre, valor]) => (
+          <div key={nombre} className="flex justify-between gap-6">
+            <dt className="text-suave">{nombre}</dt>
+            <dd className="text-right font-semibold first-letter:uppercase">{valor}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="grid gap-2">
+        <Boton href={enlaceWhatsApp(whatsapp, mensajeReserva(r, negocio))} target="_blank" rel="noopener noreferrer" className="w-full">Confirmar por WhatsApp</Boton>
+        <button type="button" onClick={onOtra} className="min-h-11 underline underline-offset-5">Hacer otra reservación</button>
+      </div>
+    </div>
+  );
+}
+
+type Fallas = Record<string, string> | undefined;
+
+function Campo({ nombre, etiqueta, fallas, children }: { nombre: string; etiqueta: string; fallas: Fallas; children: ReactNode }) {
+  return (
+    <div className="grid min-w-0 content-start gap-2">
+      <label htmlFor={`reserva-${nombre}`} className="font-semibold">{etiqueta}</label>
+      {children}
+      <TextoError nombre={nombre} fallas={fallas} />
+    </div>
+  );
+}
+
+type OpcionesProps = { nombre: string; titulo: string; fallas: Fallas; className: string; opciones: { valor: string; texto: string; leido?: string }[] };
+
+function Opciones({ nombre, titulo, fallas, className, opciones }: OpcionesProps) {
+  return (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 font-semibold">{titulo}</legend>
+      <div className={`grid gap-2 ${className}`}>
+        {opciones.map((o) => (
+          <label key={o.valor} className="grid min-h-13 cursor-pointer place-items-center rounded-lg bg-niebla px-2 text-center font-semibold transition-colors duration-150 has-checked:bg-oscuro has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-oscuro">
+            <input type="radio" name={nombre} value={o.valor} aria-label={o.leido} data-falla={!!fallas?.[nombre] || undefined} aria-describedby={fallas?.[nombre] ? `reserva-${nombre}-error` : undefined} className="sr-only" />
+            {o.texto}
+          </label>
+        ))}
+      </div>
+      <TextoError nombre={nombre} fallas={fallas} />
+    </fieldset>
+  );
+}
+
+function TextoError({ nombre, fallas }: { nombre: string; fallas: Fallas }) {
+  const texto = fallas?.[nombre];
+  return texto ? <p id={`reserva-${nombre}-error`} className="mt-1 font-semibold text-error">{texto}</p> : null;
+}

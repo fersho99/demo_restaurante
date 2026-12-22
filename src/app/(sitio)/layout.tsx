@@ -12,7 +12,7 @@ export default async function Sitio({ children }: { children: ReactNode }) {
   const [n, menu, horarios] = await Promise.all([obtenerNegocio(), obtenerMenu(), obtenerHorarios()]);
   const c = capacidades(n.version);
   const productos = menu.map(({ id, nombre, imagen_url, disponible, precio, precio_regular }) => ({ id, nombre, imagen_url, disponible, precio, precio_regular }));
-  const enlaces = [["Menú", "/#menu"], ...(c.promociones ? [["Promociones", "/#promociones"]] : []), ["Ubicación y horario", "/#visita"]] as [string, string][];
+  const enlaces = [["Menú", "/#menu"], ...(c.promociones ? [["Promociones", "/#promociones"]] : []), ...(c.reservas && n.acepta_reservaciones ? [["Reservar", "/#reservar"]] : []), ["Ubicación y horario", "/#visita"]] as [string, string][];
 
   return (
     <Movimiento>

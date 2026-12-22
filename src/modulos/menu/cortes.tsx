@@ -16,8 +16,8 @@ export function Cortes({ platillos, ...pedir }: Pedir & { platillos: Platillo[] 
         {platillos.slice(0, 2).map((p) => (
           <Elemento key={p.id} className="group flex flex-col">
             {p.imagen_url && (
-              <Atenuado platillo={p} className="relative aspect-4/3 overflow-hidden rounded-2xl shadow-profunda md:aspect-4/5 lg:aspect-square">
-                <Image src={p.imagen_url} alt={p.imagen_alt || p.nombre} fill quality={55} sizes="(min-width: 768px) 60vw, 100vw" className={FOTO} />
+              <Atenuado platillo={p} className="relative aspect-4/3 overflow-hidden rounded-2xl shadow-suave">
+                <Image src={p.imagen_url} alt={p.imagen_alt || p.nombre} fill quality={55} sizes="(min-width: 768px) 50vw, 100vw" className={FOTO} />
               </Atenuado>
             )}
             <h4 className="mt-6 font-titulo text-[1.625rem] leading-tight lg:mt-8 lg:text-4xl">{p.nombre}</h4>
