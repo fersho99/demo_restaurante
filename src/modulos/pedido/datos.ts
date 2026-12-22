@@ -16,6 +16,8 @@ const campos = z.object({
   direccion: opcional(300),
   notas: opcional(500),
   aviso: z.literal(true, "Acepta el aviso de privacidad para enviar tu pedido."),
+  /** Simulación: solo dice cómo respondió la tarjeta de prueba. Nunca viajan datos de tarjeta. */
+  pago: z.enum(["aprobado", "rechazado"]).optional(),
   total: z.number().nonnegative().max(99_999_999),
   partidas: z
     .array(z.object({ id: z.uuid(), cantidad: z.number().int().min(1).max(50), notas: opcional(200) }))
@@ -33,9 +35,9 @@ export const esquemaPedido = campos
 
 export type DatosPedido = z.input<typeof esquemaPedido>;
 
-export type Resultado =
-  | { ok: true; token: string }
-  | { ok: false; codigo: string; mensaje: string; campos?: Record<string, string> };
+export type Fallo = { ok: false; codigo: string; mensaje: string; campos?: Record<string, string> };
+export type Revision = { ok: true } | Fallo;
+export type Resultado = { ok: true; token: string } | Fallo;
 
 const MENSAJES: Record<string, string> = {
   platillo_agotado: "Se acaba de agotar un platillo de tu pedido. Quítalo para continuar.",
@@ -47,10 +49,12 @@ const MENSAJES: Record<string, string> = {
   pedidos_pausados: "Por ahora no estamos recibiendo pedidos en línea.",
   aviso_no_aceptado: "Acepta el aviso de privacidad para enviar tu pedido.",
   demasiados_pedidos: "Ya recibimos varios pedidos tuyos. Espera unos minutos o llama al restaurante.",
+  pago_requerido: "Este pedido se paga antes de enviarlo. Recarga la página para continuar.",
+  pago_rechazado: "La tarjeta fue rechazada. No se cobró ni se envió tu pedido. Prueba con otra.",
   version_sin_pedidos: "Este restaurante no recibe pedidos en línea.",
 };
 
-export const fallo = (codigo: string): Resultado => ({
+export const fallo = (codigo: string): Fallo => ({
   ok: false,
   codigo: codigo in MENSAJES ? codigo : "desconocido",
   mensaje: MENSAJES[codigo] ?? "No se pudo guardar tu pedido. Intenta de nuevo o llama al restaurante.",

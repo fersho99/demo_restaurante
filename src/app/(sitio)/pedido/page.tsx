@@ -11,8 +11,7 @@ export default async function Pedido() {
   if (!capacidades(n.version).pedidos) notFound();
   return (
     <div className="mx-auto min-h-svh max-w-[1120px] px-5 pt-28 pb-20 md:px-10">
-      <h1 className="titulo-2 mb-8">Datos del pedido</h1>
-      <FormularioPedido ofreceDomicilio={n.ofrece_domicilio} costoEnvio={n.costo_envio} aceptaPedidos={n.acepta_pedidos} />
+      <FormularioPedido ofreceDomicilio={n.ofrece_domicilio} costoEnvio={n.costo_envio} aceptaPedidos={n.acepta_pedidos} pagoAnticipado={!!n.pago_anticipado} />
     </div>
   );
 }

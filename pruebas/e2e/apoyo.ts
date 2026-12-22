@@ -37,3 +37,9 @@ export async function continuar(page: Page) {
   await page.getByRole("link", { name: "Continuar" }).click();
   await expect(page.getByRole("heading", { name: "Datos del pedido" })).toBeVisible();
 }
+
+/** Pasa de los datos al pago simulado. */
+export async function irAPagar(page: Page) {
+  await page.getByRole("button", { name: "Continuar al pago" }).click();
+  await expect(page.getByRole("heading", { name: "Paga tu pedido" })).toBeFocused();
+}

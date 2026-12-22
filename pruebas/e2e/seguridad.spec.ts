@@ -1,7 +1,7 @@
 import { networkInterfaces } from "node:os";
 import { connect } from "node:net";
 import { expect } from "@playwright/test";
-import { agregar, continuar, sql, telefono, test } from "./apoyo";
+import { agregar, continuar, irAPagar, sql, telefono, test } from "./apoyo";
 
 test("cabeceras de seguridad en todas las rutas", async ({ request }) => {
   for (const ruta of ["/", "/pedido", "/api/menu", "/no-existe"]) {
@@ -31,7 +31,8 @@ test("un nombre malicioso queda como texto y en una línea", async ({ page }) =>
   await page.getByLabel("Teléfono").fill(tel);
   await page.getByLabel(/Notas/).fill("<script>document.title=1</script>\n\n\n\nFin");
   await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: /Enviar pedido/ }).click();
+  await irAPagar(page);
+  await page.getByRole("button", { name: /^Pagar/ }).click();
   await expect(page.getByRole("heading", { name: /^Pedido \d+/ })).toBeVisible();
   await expect(page).toHaveTitle(/Tu pedido/);
   expect((await sql(`select notas from pedidos where cliente_telefono = '${tel}'`))[0]!.notas).toBe("<script>document.title=1</script>\n\nFin");
@@ -46,7 +47,8 @@ test("al cuarto pedido seguido avisa y conserva lo escrito", async ({ page }) =>
     await page.getByLabel("Nombre").fill("Gil Prueba");
     await page.getByLabel("Teléfono").fill(tel);
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: /Enviar pedido/ }).click();
+    await irAPagar(page);
+    await page.getByRole("button", { name: /^Pagar/ }).click();
     if (i < 3) await expect(page.getByRole("heading", { name: /^Pedido \d+/ })).toBeVisible();
   }
   await expect(page.getByText(/Ya recibimos varios pedidos/)).toBeVisible();
@@ -61,6 +63,7 @@ test("otro sitio no puede enviar un pedido", async ({ page, request }) => {
   await page.getByLabel("Nombre").fill("Hugo Prueba");
   await page.getByLabel("Teléfono").fill(tel);
   await page.getByRole("checkbox").check();
+  await irAPagar(page);
   // Se captura el envío real, sin dejarlo pasar, y se repite como si viniera de otro sitio.
   let envio: { id: string; data: string } | undefined;
   await page.route("**/pedido", async (ruta) => {
@@ -69,7 +72,7 @@ test("otro sitio no puede enviar un pedido", async ({ page, request }) => {
     envio = { id: (await r.allHeaders())["next-action"]!, data: r.postData()! };
     await ruta.abort();
   });
-  await page.getByRole("button", { name: /Enviar pedido/ }).click();
+  await page.getByRole("button", { name: /^Pagar/ }).click();
   await expect(page.getByText(/No hay conexión/)).toBeVisible();
   const desde = (origin: string) =>
     request.post("/pedido", { headers: { origin, "next-action": envio!.id, "content-type": "text/plain;charset=UTF-8" }, data: envio!.data });

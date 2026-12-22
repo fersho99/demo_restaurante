@@ -2,7 +2,7 @@
 
 La web del cliente ya está programada. Cómo arrancarla está en el [README](../README.md); de dónde salen las fotos, en [fotos.md](fotos.md).
 
-- Esquema: `supabase/migrations/`, dos archivos que se aplican en orden
+- Esquema: `supabase/migrations/`, cuatro archivos que se aplican en orden
 - Datos de ejemplo: `supabase/seed.sql`
 - Boceto aprobado: `docs/boceto-pagina.html`
 
@@ -116,7 +116,7 @@ insert into public.personal (usuario_id, nombre, rol) values ('<id del usuario>'
 
 ### Errores de `crear_pedido`
 
-`platillo_agotado`, `platillo_no_existe`, `precio_cambio`, `mesa_invalida`, `sin_domicilio`, `cerrado`, `pedidos_pausados`, `aviso_no_aceptado`, `version_sin_pedidos`, `datos_invalidos`, `demasiados_pedidos`.
+`platillo_agotado`, `platillo_no_existe`, `precio_cambio`, `mesa_invalida`, `sin_domicilio`, `cerrado`, `pedidos_pausados`, `aviso_no_aceptado`, `version_sin_pedidos`, `datos_invalidos`, `demasiados_pedidos`, `pago_requerido`.
 
 ### Validaciones que el tablero debe respetar
 
@@ -156,6 +156,16 @@ Migración `20261223000000_reservaciones.sql`. La web llama a `crear_reservacion
 - No controla cupo: el restaurante decide si confirma.
 - Errores: `reservas_pausadas`, `aviso_no_aceptado`, `zona_invalida`, `fecha_invalida`, `cerrado`, `demasiadas_reservas`, `datos_invalidos`.
 
+## Pago antes de enviar (nuevo, 22 de diciembre)
+
+Migración `20261224000000_pago_anticipado.sql`. **Es una simulación para el demo: no cobra y no pide datos de tarjeta.**
+
+- Con `negocio.pago_anticipado` activo, los pedidos para recoger y a domicilio solo se guardan si el pago pasa. Si la tarjeta se rechaza, no llega nada a la base. En la mesa se sigue pagando en el restaurante.
+- **Para el tablero:** mostrar `pedidos.pago`: `al_recibir` (falta cobrar), `simulado` (demo, no hubo cobro) o `pagado` (reservado para una pasarela real). El personal no puede cambiarlo.
+- Solo se puede activar en un negocio con `es_demo`. Así un cliente real no opera con pagos falsos.
+- `crear_pedido` agrega el error `pago_requerido`.
+- **Falta para vender:** pasarela, confirmación del cobro por webhook, reembolsos y qué pasa si cancela el restaurante.
+
 ## Menú
 
 La primera categoría muestra dos platillos en grande y el resto en tarjetas; las de en medio se leen como carta, con la foto al pasar el cursor (en celular, en miniatura); la última va compacta.
@@ -189,4 +199,4 @@ No usar: flechas en los botones, puntos entre palabras, etiquetas o pastillas ar
 
 ## Fuera de alcance
 
-Pagos en línea, Mercado Pago, NFC, inventario y punto de venta. Ninguno aparece en la web.
+Cobros reales en línea, Mercado Pago, NFC, inventario y punto de venta. El pago del demo es una simulación.

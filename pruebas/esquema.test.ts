@@ -28,7 +28,7 @@ const T_BONE = "t-bone-rebanado";
 type Creado = { id: string; token: string; total: number; repetido: boolean };
 async function crear(cambios: object = {}) {
   const datos = {
-    clave_cliente: crypto.randomUUID(), nombre: "Ana Prueba", tipo_entrega: "mesa", mesa: 5, acepta_aviso: true,
+    clave_cliente: crypto.randomUUID(), nombre: "Ana Prueba", tipo_entrega: "mesa", mesa: 5, acepta_aviso: true, pago: "simulado",
     partidas: [{ platillo_id: ids[T_BONE], cantidad: 2 }], total_visto: 778, ...cambios,
   };
   const r = await como("service_role", "", "select crear_pedido($1) r", [JSON.stringify(datos)]);
@@ -203,5 +203,30 @@ describe("crear_reservacion", () => {
     await como("authenticated", ENCARGADO, "update negocio set acepta_reservaciones = false");
     expect((await reservar({ telefono: "6628000003" })).error).toBe("reservas_pausadas");
     await como("authenticated", ENCARGADO, "update negocio set acepta_reservaciones = true");
+  });
+});
+
+describe("pago anticipado", () => {
+  const recoger = { tipo_entrega: "recoger", mesa: null, telefono: "6627000001" };
+  const pago = async (id: string) => (await uno(`select pago from pedidos where id = '${id}'`)).pago;
+  it("sin pago no entra un pedido para recoger, y con pago queda marcado", async () => {
+    const antes = (await uno("select count(*) c from pedidos")).c;
+    for (const falso of [null, "pagado", "rechazado"]) expect((await crear({ ...recoger, pago: falso })).error).toBe("pago_requerido");
+    expect((await uno("select count(*) c from pedidos")).c).toBe(antes);
+    const { pedido } = await crear(recoger);
+    expect(await pago(pedido.id)).toBe("simulado");
+    const r = await como("service_role", "", "select consultar_pedido($1) r", [pedido.token]);
+    expect(r.filas[0]!.r).toMatchObject({ pago: "simulado" });
+  });
+  it("en la mesa se paga en el restaurante", async () => expect(await pago((await crear({ pago: null })).pedido.id)).toBe("al_recibir"));
+  it("si se desactiva, se paga al recibir", async () => {
+    await db.exec("update negocio set pago_anticipado = false");
+    expect(await pago((await crear({ ...recoger, pago: null })).pedido.id)).toBe("al_recibir");
+    await db.exec("update negocio set pago_anticipado = true");
+  });
+  it("un negocio real no puede usar pagos simulados, y el personal no marca pagos", async () => {
+    await expect(db.exec("update negocio set es_demo = false")).rejects.toThrow(/pago_solo_en_demo/);
+    expect((await como("authenticated", ENCARGADO, "update pedidos set pago = 'pagado'")).error).toMatch(/permission denied/);
+    expect((await como("authenticated", ENCARGADO, "update negocio set pago_anticipado = false")).error).toMatch(/permission denied/);
   });
 });

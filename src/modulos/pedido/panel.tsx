@@ -7,9 +7,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { pesos } from "@/lib/formato";
 import { Boton } from "@/ui/boton";
-import { Cantidad } from "@/ui/cantidad";
+import { Cantidad, Signo } from "@/ui/cantidad";
 import { MAXIMO } from "./carrito";
-import { type Linea, usePedido } from "./proveedor";
+import { type Linea, type ProductoPedido, usePedido } from "./proveedor";
 
 export function BotonPedido() {
   const { piezas, abrir, aviso } = usePedido();
@@ -43,35 +43,51 @@ export function ResumenPedido() {
 }
 
 export function PanelPedido({ aceptaPedidos }: { aceptaPedidos: boolean }) {
-  const { panel, lineas, subtotal, hayAgotados } = usePedido();
+  const { panel, lineas, piezas, subtotal, hayAgotados, sugerencias } = usePedido();
   const cerrar = () => panel.current?.close();
   return (
     <dialog ref={panel} aria-labelledby="titulo-pedido" className="panel" onClick={(e) => e.target === e.currentTarget && cerrar()}>
-      <header className="mb-5 flex items-center justify-between">
+      <header className="flex items-center justify-between px-5 pt-5 pb-3 md:px-8 md:pt-7">
         <h2 id="titulo-pedido" className="font-titulo text-3xl">Tu pedido</h2>
         <button type="button" onClick={cerrar} className="min-h-11 underline underline-offset-5">Cerrar</button>
       </header>
       {lineas.length === 0 ? (
-        <p>Todavía no agregas nada.</p>
+        <div className="grid justify-items-start gap-5 px-5 pt-2 pb-8 md:px-8">
+          <p className="text-lg">Todavía no agregas nada.</p>
+          <Boton href="/#menu" onClick={cerrar}>Ver el menú</Boton>
+        </div>
       ) : (
         <>
-          <ul className="grid gap-5">{lineas.map((l) => <Renglon key={l.id} linea={l} />)}</ul>
-          <p className="mt-7 mb-4 flex justify-between text-[1.375rem] font-bold" data-total>
-            <span>Total</span>
-            <span className="tabular-nums">{pesos(subtotal)}</span>
-          </p>
-          {!aceptaPedidos ? (
-            <p className="font-semibold">Por ahora no estamos recibiendo pedidos en línea.</p>
-          ) : hayAgotados ? (
-            <p className="font-semibold">Quita los platillos agotados para continuar.</p>
-          ) : (
-            <Boton href="/pedido" onClick={cerrar} className="w-full">Continuar</Boton>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-6 md:px-8">
+            <ul className="grid gap-7">{lineas.map((l) => <Renglon key={l.id} linea={l} />)}</ul>
+            {sugerencias.length > 0 && <Sugerencias productos={sugerencias} />}
+          </div>
+          <footer className="px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_-12px_rgb(28_25_23/.16)] md:px-8 md:pb-7">
+            <p className="flex items-baseline justify-between text-[1.375rem] font-bold" data-total>
+              <span>Total <span className="text-base font-normal text-suave">{piezas === 1 ? "1 platillo" : `${piezas} platillos`}</span></span>
+              <span className="tabular-nums">{pesos(subtotal)}</span>
+            </p>
+            <div className="mt-3">
+              {!aceptaPedidos ? (
+                <p className="font-semibold">Por ahora no estamos recibiendo pedidos en línea.</p>
+              ) : hayAgotados ? (
+                <p className="font-semibold">Quita los platillos agotados para continuar.</p>
+              ) : (
+                <Boton href="/pedido" onClick={cerrar} className="w-full">Continuar</Boton>
+              )}
+            </div>
+          </footer>
         </>
       )}
     </dialog>
   );
 }
+
+const Foto = ({ src, apagada = false, className }: { src: string | null; apagada?: boolean; className: string }) => (
+  <div className={`relative shrink-0 overflow-hidden rounded-xl bg-niebla ${apagada ? "opacity-50 grayscale" : ""} ${className}`}>
+    {src && <Image src={src} alt="" fill sizes="88px" quality={55} className="object-cover" />}
+  </div>
+);
 
 function Renglon({ linea: l }: { linea: Linea }) {
   const { cambiar, anotar, panel } = usePedido();
@@ -81,25 +97,52 @@ function Renglon({ linea: l }: { linea: Linea }) {
     if (l.cantidad + delta === 0) panel.current?.querySelector<HTMLElement>("header button")?.focus();
   };
   return (
-    <li className="grid grid-cols-[60px_1fr_108px] items-center gap-x-3.5 gap-y-1" data-renglon={l.nombre}>
-      <div className={`relative size-15 overflow-hidden rounded-lg bg-niebla ${l.disponible ? "" : "grayscale"}`}>
-        {l.imagen_url && <Image src={l.imagen_url} alt="" fill sizes="60px" quality={55} className="object-cover" />}
+    <li className="flex gap-4" data-renglon={l.nombre}>
+      <Foto src={l.imagen_url} apagada={!l.disponible} className="size-22" />
+      <div className="min-w-0 flex-1">
+        <div className="flex justify-between gap-3 text-lg leading-tight font-bold">
+          <span>{l.nombre}</span>
+          <span className="tabular-nums">{l.disponible ? pesos(l.importe) : "Se agotó"}</span>
+        </div>
+        {l.disponible && l.cantidad > 1 && <p className="text-suave tabular-nums">{pesos(l.precio)} cada uno</p>}
+        <div className="mt-2.5">
+          {l.disponible ? (
+            <Cantidad valor={l.cantidad} nombre={l.nombre} maximo={MAXIMO} onCambio={alCambiar} className="w-29 bg-niebla" />
+          ) : (
+            <button type="button" onClick={() => alCambiar(-l.cantidad)} className="h-11 rounded-lg bg-niebla px-5 font-semibold">Quitar</button>
+          )}
+        </div>
+        {l.disponible && (
+          <details open={!!l.notas || undefined}>
+            <summary className="w-fit leading-11 text-suave underline underline-offset-5">Nota para la cocina</summary>
+            <input className="campo" aria-label={`Nota para ${l.nombre}`} placeholder="Sin cebolla" maxLength={200} defaultValue={l.notas} onBlur={(e) => e.target.value !== l.notas && anotar(l.id, e.target.value)} />
+          </details>
+        )}
       </div>
-      <div>
-        <b className="block leading-tight">{l.nombre}</b>
-        <span className="tabular-nums">{l.disponible ? pesos(l.importe) : "Se agotó"}</span>
-      </div>
-      {l.disponible ? (
-        <Cantidad valor={l.cantidad} nombre={l.nombre} maximo={MAXIMO} onCambio={alCambiar} className="bg-niebla" />
-      ) : (
-        <button type="button" onClick={() => alCambiar(-l.cantidad)} className="h-11 rounded-lg bg-niebla font-semibold">Quitar</button>
-      )}
-      {l.disponible && (
-        <details open={!!l.notas || undefined} className="col-start-2 col-end-4">
-          <summary className="leading-11 underline underline-offset-5">Nota para la cocina</summary>
-          <input className="campo" aria-label={`Nota para ${l.nombre}`} placeholder="Sin cebolla" maxLength={200} defaultValue={l.notas} onBlur={(e) => e.target.value !== l.notas && anotar(l.id, e.target.value)} />
-        </details>
-      )}
     </li>
+  );
+}
+
+function Sugerencias({ productos }: { productos: ProductoPedido[] }) {
+  const { cambiar, panel } = usePedido();
+  const agregar = (id: string) => {
+    cambiar(id, 1);
+    // La sugerencia pasa a la lista y su botón desaparece.
+    panel.current?.querySelector<HTMLElement>("header button")?.focus({ preventScroll: true });
+  };
+  return (
+    <section aria-labelledby="titulo-sugerencias" className="mt-8 rounded-2xl bg-papel p-4">
+      <h3 id="titulo-sugerencias" className="mb-3 text-lg font-bold">¿Algo para acompañar?</h3>
+      <ul className="grid gap-3">
+        {productos.map((p) => (
+          <li key={p.id} className="flex items-center gap-3">
+            <Foto src={p.imagen_url} className="size-12" />
+            <span className="min-w-0 flex-1 leading-tight font-semibold">{p.nombre}</span>
+            <span className="tabular-nums">{pesos(p.precio)}</span>
+            <button type="button" aria-label={`Agregar ${p.nombre}`} onClick={() => agregar(p.id)} className="grid size-11 place-items-center rounded-full bg-oscuro text-white hover:bg-oscuro-claro"><Signo mas /></button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

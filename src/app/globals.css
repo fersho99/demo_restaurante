@@ -34,13 +34,14 @@
   .campo::placeholder { color: #766a62; }
   .campo[aria-invalid="true"] { border: 2px solid var(--color-error); }
 
-  .panel { margin: auto auto 0; width: 100%; max-width: 560px; max-height: 90svh; padding: 22px 20px 24px; border-radius: 18px 18px 0 0; background: #fff; color: var(--oscuro); overscroll-behavior: contain;
+  .panel { margin: auto auto 0; width: 100%; max-width: 560px; max-height: 90svh; padding: 0; overflow: hidden; flex-direction: column; border-radius: 18px 18px 0 0; background: #fff; color: var(--oscuro); overscroll-behavior: contain;
     translate: 0 0; transition: translate .32s cubic-bezier(.32,.72,0,1), overlay .32s allow-discrete, display .32s allow-discrete; }
+  .panel[open] { display: flex; }
   .panel:not([open]) { translate: 0 100%; }
   .panel::backdrop { background: rgb(20 12 8 / .6); }
   @starting-style { .panel[open] { translate: 0 100%; } }
   @media (min-width: 768px) {
-    .panel { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; padding: 30px; border-radius: 18px 0 0 18px; }
+    .panel { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; border-radius: 18px 0 0 18px; }
     .panel:not([open]) { translate: 100% 0; }
     @starting-style { .panel[open] { translate: 100% 0; } }
   }

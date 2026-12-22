@@ -35,6 +35,8 @@ export type Negocio = {
   acepta_reservaciones?: boolean;
   zonas_reserva?: string[];
   reserva_texto?: string;
+  /** Falta mientras no se aplique la migración de pago: se paga al recibir. */
+  pago_anticipado?: boolean;
   color_oscuro: string;
   color_acento: string;
 };

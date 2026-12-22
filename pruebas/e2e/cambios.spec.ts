@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { abrirPedido, agregar, continuar, sql, telefono, test } from "./apoyo";
+import { abrirPedido, agregar, continuar, irAPagar, sql, telefono, test } from "./apoyo";
 
 test.describe.configure({ mode: "serial" });
 
@@ -7,7 +7,7 @@ const revalidar = (request: import("@playwright/test").APIRequestContext) =>
   request.post("/api/revalidar", { headers: { authorization: "Bearer secreto-local-solo-para-pruebas" } });
 
 async function restablecer(request: import("@playwright/test").APIRequestContext) {
-  await sql("update negocio set version = 'avanzado', whatsapp = '526620000000'");
+  await sql("update negocio set version = 'avanzado', pago_anticipado = true, whatsapp = '526620000000'");
   await sql("update platillos set disponible = true, precio = 85 where slug = 'camotes-asados'");
   await sql("update platillos set precio = 55 where slug = 'jugo-de-naranja'");
   await revalidar(request);
@@ -23,13 +23,14 @@ test("se agota mientras el cliente arma su pedido", async ({ page, request }) =>
   await page.getByLabel("Nombre").fill("Eli Prueba");
   await page.getByLabel("Teléfono").fill(telefono());
   await page.getByRole("checkbox").check();
+  await irAPagar(page);
   await sql("update platillos set disponible = false where slug = 'camotes-asados'");
-  await page.getByRole("button", { name: /Enviar pedido/ }).click();
+  await page.getByRole("button", { name: /^Pagar/ }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Se acaba de agotar" })).toBeVisible();
   await abrirPedido(page);
   await page.getByRole("button", { name: "Quitar", exact: true }).click();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Enviar pedido de $55" }).click();
+  await page.getByRole("button", { name: "Pagar $55" }).click();
   await expect(page.getByRole("heading", { name: /^Pedido \d+/ })).toBeVisible();
 
   expect((await revalidar(request)).status()).toBe(200);
@@ -44,10 +45,11 @@ test("cambia un precio antes de enviar", async ({ page }) => {
   await page.getByLabel("Nombre").fill("Fer Prueba");
   await page.getByLabel("Teléfono").fill(telefono());
   await page.getByRole("checkbox").check();
+  await irAPagar(page);
   await sql("update platillos set precio = 60 where slug = 'jugo-de-naranja'");
-  await page.getByRole("button", { name: "Enviar pedido de $55" }).click();
+  await page.getByRole("button", { name: "Pagar $55" }).click();
   await expect(page.getByText(/Cambió un precio/)).toBeVisible();
-  await page.getByRole("button", { name: "Enviar pedido de $60" }).click();
+  await page.getByRole("button", { name: "Pagar $60" }).click();
   await expect(page.getByRole("heading", { name: /^Pedido \d+/ })).toBeVisible();
 });
 
@@ -76,6 +78,19 @@ test("versión Básica: menú y WhatsApp, sin fotos ni pedidos", async ({ page, 
   await expect(page.locator("#promociones, #reservar, [data-foto], main img")).toHaveCount(0);
   expect((await request.get("/pedido")).status()).toBe(404);
   await page.screenshot({ path: "test-results/basico.png" });
+});
+
+test("sin pago anticipado se envía directo y se paga al recibir", async ({ page, request }) => {
+  await sql("update negocio set pago_anticipado = false");
+  await revalidar(request);
+  await page.goto("/");
+  await agregar(page, "Jugo de naranja");
+  await continuar(page);
+  await page.getByLabel("Nombre").fill("Iris Prueba");
+  await page.getByLabel("Teléfono").fill(telefono());
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Enviar pedido de $55" }).click();
+  await expect(page.getByText(/Pagas al recibir/)).toBeVisible();
 });
 
 test("con las reservaciones en pausa no aparecen la sección ni el enlace", async ({ page, request }) => {

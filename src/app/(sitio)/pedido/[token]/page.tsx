@@ -4,7 +4,7 @@ import { pesos } from "@/lib/formato";
 import { enlaceWhatsApp } from "@/lib/whatsapp";
 import { obtenerPedido } from "@/modulos/pedido/consultas";
 import type { EstadoPedido } from "@/modulos/pedido/datos";
-import { entrega, mensajeWhatsApp } from "@/modulos/pedido/mensaje";
+import { entrega, mensajeWhatsApp, textoPago } from "@/modulos/pedido/mensaje";
 import { Seguimiento } from "@/modulos/pedido/seguimiento";
 import { obtenerNegocioActual } from "@/modulos/sucursal/consultas";
 import { Boton } from "@/ui/boton";
@@ -47,7 +47,7 @@ export default async function PedidoEnviado({ params }: PageProps<"/pedido/[toke
         {p.costo_envio > 0 && <li className="flex justify-between"><span>Envío</span><span className="tabular-nums">{pesos(p.costo_envio)}</span></li>}
         <li className="mt-2 flex justify-between text-xl font-bold"><span>Total</span><span className="tabular-nums">{pesos(p.total)}</span></li>
       </ul>
-      <p className="mt-5 text-suave">Pagas al recibir. Guarda esta página para ver cómo va tu pedido.</p>
+      <p className="mt-5 text-suave">{textoPago(p) ? `${textoPago(p)}.` : "Pagas al recibir."} Guarda esta página para ver cómo va tu pedido.</p>
       <Seguimiento activo={abierto} />
     </div>
   );
