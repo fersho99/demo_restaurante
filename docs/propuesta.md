@@ -2,8 +2,8 @@
 
 La web del cliente ya está programada. Cómo arrancarla está en el [README](../README.md); de dónde salen las fotos, en [fotos.md](fotos.md).
 
-- Esquema: `supabase/migrations/`, cinco archivos que se aplican en orden
-- Datos de ejemplo: `supabase/seed.sql` y después `supabase/demo-menu-ampliado.sql`
+- Esquema: `supabase/migrations/`, seis archivos que se aplican en orden, **antes** de publicar la web que los usa
+- Datos de ejemplo: `supabase/seed.sql`, después `supabase/demo-menu-ampliado.sql` y al final `supabase/demo-mesas.sql`
 - Boceto aprobado: `docs/boceto-pagina.html`
 
 Marca ficticia del demo: Siete Sahuaros, asador en Hermosillo.
@@ -15,6 +15,7 @@ Marca ficticia del demo: Siete Sahuaros, asador en Hermosillo.
 | `/` | Portada con recorrido, menú, promociones, reservaciones, ubicación y horario | Agregar (en Básico, pedir por WhatsApp) | Sí, sin fotos, recorrido, promociones ni reservaciones | Sí |
 | `/pedido` | Forma de entrega, datos, notas y aviso de privacidad | Enviar pedido | No | Sí |
 | `/pedido/[token]` | Confirmación con folio, estado y resumen | Enviar por WhatsApp | No | Sí |
+| `/m/[codigo]` | Cuenta de la mesa: Wi-Fi, menú, pedir, ver la cuenta, pedir ayuda y avisar cómo se va a pagar | Enviar a cocina | No | Sí |
 | `/aviso-de-privacidad` | Texto del aviso | Ninguna | Sí | Sí |
 
 El pedido se revisa en un panel que se abre sobre la página, con cantidades y notas por platillo. En celular, una barra inferior muestra el total mientras se elige.
@@ -38,7 +39,7 @@ WhatsApp no se envía solo. Un enlace de WhatsApp siempre necesita que el client
 
 ### Mesa por QR
 
-`?mesa=5` se lee en el navegador, así la página sigue siendo estática. Queda guardada durante la visita, y el formulario muestra "Mesa 5" y solo pide nombre. Cualquiera puede escribir otra mesa en la dirección, por lo que el personal confirma al llevar el pedido. Un código secreto por mesa se puede agregar después sin romper nada.
+Cada mesa tiene un código al azar y su página, `/m/<código>`. Ahí se pide sin pagar en línea, porque el mesero cobra en la mesa. Ver "Cuenta por mesa". `?mesa=5` se retiró: cualquiera podía adivinarlo y pedir sin pagar. El sitio público ahora solo recibe pedidos para recoger y a domicilio.
 
 ### Agotado al momento
 
@@ -55,6 +56,15 @@ erDiagram
   categorias ||--o{ platillos : agrupa
   platillos ||--o{ promociones : tiene
   mesas ||--o{ pedidos : recibe
+  mesas ||--|| mesa_codigos : se_abre_con
+  mesas ||--o{ cuentas : tiene
+  cuentas ||--o{ comensales : reune
+  cuentas ||--o{ pedidos : suma
+  comensales ||--o{ pedidos : pide
+  mesas ||--o{ solicitudes : avisa
+  cuentas ||--o{ cuenta_cobros : recibe
+  reservaciones |o--o| cuentas : descuenta
+  personal ||--o{ mesero_mesas : atiende
   pedidos ||--|{ pedido_partidas : contiene
   platillos ||--o{ pedido_partidas : aparece_en
   pedidos ||--|{ pedido_eventos : registra
@@ -135,8 +145,37 @@ La base las rechaza con el nombre de la regla:
 
 El nombre, la dirección y las notas los escribe cualquier persona: muéstralos siempre como texto, nunca como HTML. Si se exportan a Excel, antepón un apóstrofo a lo que empiece con `=`, `+`, `-` o `@`.
 
+## Cuenta por mesa (nuevo, 22 de diciembre)
+
+Migración `20261226000000_cuenta_por_mesa.sql`. El plan completo y lo que usará la pantalla del mesero están en [plan-mesas.md](plan-mesas.md).
+
+### Qué cambia para el tablero de cocina
+
+Casi nada. Cada envío desde una mesa entra a `pedidos` como siempre, con `tipo_entrega = 'mesa'` y su `mesa_id`. La misma consulta y la misma suscripción siguen funcionando.
+
+- **`pedidos.cuenta_id` y `comensal_id`:** una mesa puede mandar varios pedidos a la misma cuenta. Para agruparlos, usa `cuenta_id`, no la mesa. `cliente_nombre` trae quién lo pidió.
+- **`pedido_partidas.compartida`:** el platillo es para toda la mesa. Conviene mostrarlo.
+- **El cliente ve cada cambio de `estado`:** `en_cocina` aparece como "Preparándose", `listo` como "Listo para servir" y `entregado` como "En tu mesa".
+- **Cancelar** un pedido lo quita de la cuenta y corrige los cobros que estén pendientes.
+- En una mesa, `pago` queda como `al_recibir`: el cobro se registra en `cuenta_cobros`, no en el pedido.
+- **Rol nuevo `mesero` en `personal`:** ve pedidos y puede cambiar su estado, igual que cocina. No edita el menú.
+
+### Quién puede hacer qué
+
+| | Visitante | Cocina | Mesero | Encargado |
+|---|---|---|---|---|
+| Ver una cuenta | Solo con el código de su mesa, y desde la web | Sí | Sí | Sí |
+| Abrir mesa, atender avisos y registrar cobros | No | No | Sí | Sí |
+| Cerrar una cuenta en cero | No | No | Sí | Sí |
+| Cerrar con saldo pendiente | No | No | No | Sí |
+| Ver y cambiar códigos de mesa | No | No | No | Sí |
+| Editar el Wi-Fi y asignar mesas | No | No | No | Sí |
+
+Las tablas de cuentas no se escriben directo: solo cambian con las funciones. Las que empiezan con `mesa_` son del servidor de la web; no las llames desde el tablero.
+
 ## Seguridad
 
+- **Mesas:** el código tiene 80 bits al azar y no aparece en ninguna consulta pública. Cada celular guarda una llave que la página no puede leer; la base solo conserva su huella. Al cerrar la cuenta, la llave deja de servir. Una reservación se puede intentar 5 veces por cuenta.
 - **Pedidos masivos:** en 10 minutos se aceptan hasta 3 por teléfono, 10 por mesa y 20 por conexión. Ese último es alto porque los clientes comparten el Wi-Fi del local. No se guarda la IP, solo una huella cifrada que se borra al recibir pedidos del día siguiente.
 - **Datos del cliente:** se validan en el servidor y otra vez en la base. Se quitan caracteres invisibles, y el nombre siempre queda en una línea.
 - **Pedidos ajenos:** solo se ven con su llave aleatoria. Esa página no se guarda en caché ni se indexa.
@@ -162,7 +201,7 @@ Migración `20261223000000_reservaciones.sql`. La web llama a `crear_reservacion
 
 Migración `20261224000000_pago_anticipado.sql`. **Es una simulación para el demo: no cobra y no pide datos de tarjeta.**
 
-- Con `negocio.pago_anticipado` activo, los pedidos para recoger y a domicilio solo se guardan si el pago pasa. Si la tarjeta se rechaza, no llega nada a la base. En la mesa se sigue pagando en el restaurante.
+- Con `negocio.pago_anticipado` activo, los pedidos para recoger y a domicilio solo se guardan si el pago pasa. Si la tarjeta se rechaza, no llega nada a la base. En la mesa se paga al final, con el mesero.
 - **Para el tablero:** mostrar `pedidos.pago`: `al_recibir` (falta cobrar), `simulado` (demo, no hubo cobro) o `pagado` (reservado para una pasarela real). El personal no puede cambiarlo.
 - Solo se puede activar en un negocio con `es_demo`. Así un cliente real no opera con pagos falsos.
 - `crear_pedido` agrega el error `pago_requerido`.
@@ -201,4 +240,4 @@ No usar: flechas en los botones, puntos entre palabras, etiquetas o pastillas ar
 
 ## Fuera de alcance
 
-Cobros reales en línea, Mercado Pago, NFC, inventario y punto de venta. El pago del demo es una simulación.
+Cobros reales en línea, Mercado Pago, inventario y punto de venta. El pago del demo es una simulación.

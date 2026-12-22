@@ -2,6 +2,7 @@
 import { chromium } from "@playwright/test";
 
 const url = process.argv[2] ?? "http://localhost:3100/";
+const enMesa = new URL(url).pathname.startsWith("/m/");
 const navegador = await chromium.launch({ channel: "chrome" });
 
 async function abrir(red) {
@@ -45,8 +46,9 @@ for (let i = 0; i < 2; i++) {
 
 for (const freno of [1, 4]) {
   const { contexto, pagina, cdp } = await abrir(false);
-  await pagina.goto(url);
-  await pagina.waitForSelector("[data-foto][data-activa]", { state: "attached" });
+  await pagina.goto(enMesa ? `${url}#menu` : url);
+  // La escena solo existe en la portada; en la mesa se mide el menú.
+  if (!enMesa) await pagina.waitForSelector("[data-foto][data-activa]", { state: "attached" });
   await pagina.waitForTimeout(1500);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: freno });
   const r = await pagina.evaluate(() => new Promise((listo) => {

@@ -66,17 +66,14 @@ test("a domicilio suma el envío y pide dirección", async ({ page }) => {
   await expect(page.getByText("A domicilio")).toBeVisible();
 });
 
-test("desde el QR de la mesa solo pide nombre", async ({ page }) => {
+test("escribir una mesa en la dirección ya no evita el pago", async ({ page }) => {
   await page.goto("/?mesa=5");
   await agregar(page, "Agua de piña");
   await continuar(page);
-  await expect(page.getByText("Mesa 5")).toBeVisible();
-  await expect(page.getByLabel("Teléfono")).toHaveCount(0);
-  await page.getByLabel("Nombre").fill("Caro Prueba");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: /Enviar pedido/ }).click();
-  await expect(page.getByText("Mesa 5")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Pedido \d+/ })).toBeVisible();
+  await expect(page.getByText("Mesa 5")).toHaveCount(0);
+  await expect(page.getByLabel("Teléfono")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continuar al pago" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Enviar pedido/ })).toHaveCount(0);
 });
 
 test("si se cae la conexión avisa, y al reintentar no se duplica", async ({ page, context }, info) => {

@@ -6,7 +6,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { pesos, sumar } from "@/lib/formato";
 import { Boton } from "@/ui/boton";
 import { enviarPedido, revisarPedido } from "./acciones";
-import type { DatosPedido, Fallo, Resultado, Revision, TipoEntrega } from "./datos";
+import type { DatosPedido, Fallo, Resultado, Revision, TipoPedido } from "./datos";
 import { PagoSimulado, type Respuesta } from "@/modulos/pago/simulado";
 import { usePedido } from "./proveedor";
 
@@ -16,8 +16,8 @@ const SIN_CONEXION: Fallo = { ok: false, codigo: "conexion", mensaje: "No hay co
 const espera = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
 
 export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, pagoAnticipado }: Props) {
-  const { lineas, subtotal, mesa, hayAgotados, clave, vaciar, olvidarMesa, refrescar, abrir } = usePedido();
-  const [elegida, setElegida] = useState<TipoEntrega>("recoger");
+  const { lineas, subtotal, hayAgotados, clave, vaciar, refrescar, abrir } = usePedido();
+  const [tipo, setTipo] = useState<TipoPedido>("recoger");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<Fallo>();
   const [enPago, setEnPago] = useState(false);
@@ -26,11 +26,9 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
   const titulo = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
 
-  const tipo = mesa ? "mesa" : elegida;
   const envio = tipo === "domicilio" ? costoEnvio : 0;
   const total = sumar([subtotal, envio]);
-  const conPago = pagoAnticipado && tipo !== "mesa";
-  const pagando = conPago && enPago;
+  const pagando = pagoAnticipado && enPago;
 
   useEffect(() => {
     if (error) formulario.current?.querySelector<HTMLElement>("[aria-invalid=true], [data-error]")?.focus();
@@ -52,19 +50,19 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
     const f = new FormData(e.currentTarget);
     const texto = (n: string) => String(f.get(n) ?? "");
     const datos: DatosPedido = {
-      clave, tipo, mesa, total,
+      clave, tipo, total,
       nombre: texto("nombre"),
       telefono: texto("telefono"),
       direccion: texto("direccion"),
       notas: texto("notas"),
       aviso: (f.get("aviso") === "on") as true,
-      pago: conPago ? tarjeta : undefined,
+      pago: pagoAnticipado ? tarjeta : undefined,
       partidas: lineas.map(({ id, cantidad, notas }) => ({ id, cantidad, notas })),
     };
     setEnviando(true);
     setError(undefined);
 
-    if (conPago && !enPago) {
+    if (pagoAnticipado && !enPago) {
       const [r] = await Promise.all([revisarPedido(datos).catch((): Revision => SIN_CONEXION), refrescar()]);
       setEnviando(false);
       if (!r.ok) return setError(r);
@@ -76,7 +74,7 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
     }
 
     // Un pago real tarda en responder: la simulación también.
-    const [r] = await Promise.all([enviarPedido(datos).catch((): Resultado => SIN_CONEXION), conPago && espera(1200)]);
+    const [r] = await Promise.all([enviarPedido(datos).catch((): Resultado => SIN_CONEXION), pagoAnticipado && espera(1200)]);
     if (r.ok) {
       router.push(`/pedido/${r.token}`);
       vaciar();
@@ -102,30 +100,21 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_400px] lg:gap-16">
       <form ref={formulario} onSubmit={enviar} noValidate className="grid grid-cols-1 content-start gap-6">
         <div hidden={pagando} className="grid gap-6 [&[hidden]]:hidden">
-        {mesa ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-5">
-            <p className="text-xl font-bold">Mesa {mesa}</p>
-            <button type="button" onClick={olvidarMesa} className="leading-11 underline underline-offset-5">No estoy en la mesa</button>
+        <fieldset>
+          <legend className="mb-2 font-semibold">¿Cómo lo quieres?</legend>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <Opcion nombre="Paso por él" detalle="Sin costo" marcada={tipo === "recoger"} onElegir={() => setTipo("recoger")} />
+            {ofreceDomicilio && (
+              <Opcion nombre="A domicilio" detalle={costoEnvio ? `Envío ${pesos(costoEnvio)}` : "Envío sin costo"} marcada={tipo === "domicilio"} onElegir={() => setTipo("domicilio")} />
+            )}
           </div>
-        ) : (
-          <fieldset>
-            <legend className="mb-2 font-semibold">¿Cómo lo quieres?</legend>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <Opcion nombre="Paso por él" detalle="Sin costo" marcada={elegida === "recoger"} onElegir={() => setElegida("recoger")} />
-              {ofreceDomicilio && (
-                <Opcion nombre="A domicilio" detalle={costoEnvio ? `Envío ${pesos(costoEnvio)}` : "Envío sin costo"} marcada={elegida === "domicilio"} onElegir={() => setElegida("domicilio")} />
-              )}
-            </div>
-          </fieldset>
-        )}
+        </fieldset>
         <Campo nombre="nombre" etiqueta="Nombre" error={error}>
           <input {...campo("nombre")} autoComplete="name" maxLength={80} />
         </Campo>
-        {tipo !== "mesa" && (
-          <Campo nombre="telefono" etiqueta="Teléfono" error={error}>
-            <input {...campo("telefono")} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="662 123 4567" maxLength={20} />
-          </Campo>
-        )}
+        <Campo nombre="telefono" etiqueta="Teléfono" error={error}>
+          <input {...campo("telefono")} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="662 123 4567" maxLength={20} />
+        </Campo>
         {tipo === "domicilio" && (
           <Campo nombre="direccion" etiqueta="Dirección de entrega" error={error}>
             <textarea {...campo("direccion")} rows={2} autoComplete="street-address" placeholder="Calle, número, colonia y referencias" maxLength={300} />
@@ -151,14 +140,14 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
         )}
         {hayAgotados && <p className="font-semibold">Quita los platillos agotados desde “Mi pedido” para poder enviarlo.</p>}
         {aceptaPedidos ? (
-          <Boton type="submit" disabled={enviando || hayAgotados} className="w-full">{pagando ? (enviando ? "Procesando el pago" : `Pagar ${pesos(total)}`) : conPago ? (enviando ? "Revisando tus datos" : "Continuar al pago") : enviando ? "Enviando tu pedido" : `Enviar pedido de ${pesos(total)}`}</Boton>
+          <Boton type="submit" disabled={enviando || hayAgotados} className="w-full">{pagando ? (enviando ? "Procesando el pago" : `Pagar ${pesos(total)}`) : pagoAnticipado ? (enviando ? "Revisando tus datos" : "Continuar al pago") : enviando ? "Enviando tu pedido" : `Enviar pedido de ${pesos(total)}`}</Boton>
         ) : (
           <p className="font-semibold">Por ahora no estamos recibiendo pedidos en línea.</p>
         )}
         {pagando ? (
           <button type="button" disabled={enviando} onClick={() => { setError(undefined); setEnPago(false); }} className="min-h-11 justify-self-center underline underline-offset-5 disabled:opacity-60">Cambiar mis datos</button>
         ) : (
-          <p className="text-suave">{conPago ? "El restaurante empieza a prepararlo cuando pagas." : mesa ? "Pagas en el restaurante." : "Pagas al recibir tu pedido."}</p>
+          <p className="text-suave">{pagoAnticipado ? "El restaurante empieza a prepararlo cuando pagas." : "Pagas al recibir tu pedido."}</p>
         )}
       </form>
       <aside aria-label="Resumen del pedido" className="-order-1 self-start rounded-xl bg-white p-5 shadow-suave lg:order-none lg:p-7">

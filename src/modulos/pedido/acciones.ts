@@ -29,7 +29,6 @@ export async function enviarPedido(entrada: DatosPedido): Promise<Resultado> {
       origen: await huellaDeOrigen(),
       clave_cliente: d.clave,
       tipo_entrega: d.tipo,
-      mesa: d.tipo === "mesa" ? d.mesa : null,
       nombre: d.nombre,
       telefono: d.telefono,
       direccion: d.direccion,

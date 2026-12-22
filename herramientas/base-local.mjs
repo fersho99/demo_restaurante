@@ -24,8 +24,9 @@ export async function crearBase() {
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
   `);
   for (const archivo of (await readdir(new URL("migrations/", raiz))).sort()) {
-    await db.exec(await readFile(new URL(`migrations/${archivo}`, raiz), "utf8"));
+    // En una sola transacción, igual que el editor SQL de Supabase.
+    await db.exec(`begin;\n${await readFile(new URL(`migrations/${archivo}`, raiz), "utf8")}\n;commit;`);
   }
-  for (const datos of ["seed.sql", "demo-menu-ampliado.sql"]) await db.exec(await readFile(new URL(datos, raiz), "utf8"));
+  for (const datos of ["seed.sql", "demo-menu-ampliado.sql", "demo-mesas.sql"]) await db.exec(await readFile(new URL(datos, raiz), "utf8"));
   return db;
 }

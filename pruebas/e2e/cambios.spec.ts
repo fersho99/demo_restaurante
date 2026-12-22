@@ -15,8 +15,15 @@ async function restablecer(request: import("@playwright/test").APIRequestContext
 test.beforeEach(({ request }) => restablecer(request));
 test.afterAll(({ request }) => restablecer(request));
 
-test("se agota mientras el cliente arma su pedido", async ({ page, request }) => {
+/** Espera la consulta que la página hace sola al abrir. Si cayera después del cambio, la página se enteraría antes de tocar Pagar. */
+async function abrirAlDia(page: import("@playwright/test").Page) {
+  const consulta = page.waitForResponse("**/api/menu");
   await page.goto("/");
+  await consulta;
+}
+
+test("se agota mientras el cliente arma su pedido", async ({ page, request }) => {
+  await abrirAlDia(page);
   await agregar(page, "Camotes asados");
   await agregar(page, "Jugo de naranja");
   await continuar(page);
@@ -39,7 +46,7 @@ test("se agota mientras el cliente arma su pedido", async ({ page, request }) =>
 });
 
 test("cambia un precio antes de enviar", async ({ page }) => {
-  await page.goto("/");
+  await abrirAlDia(page);
   await agregar(page, "Jugo de naranja");
   await continuar(page);
   await page.getByLabel("Nombre").fill("Fer Prueba");

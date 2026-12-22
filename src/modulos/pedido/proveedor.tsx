@@ -3,7 +3,7 @@
 import { createContext, type ReactNode, use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { importe, sumar } from "@/lib/formato";
 import type { EstadoPlatillo } from "@/modulos/menu/tipos";
-import { actualizar, leerActual, leerMesa, leerServidor, olvidarMesa, suscribir, vaciar } from "./almacen";
+import { actualizar, leerActual, leerServidor, suscribir, vaciar } from "./almacen";
 import { cambiarCantidad, cambiarNotas } from "./carrito";
 
 export type ProductoPedido = EstadoPlatillo & { nombre: string; imagen_url: string | null; categoria: string; complemento: boolean };
@@ -11,7 +11,6 @@ export type Linea = ProductoPedido & { cantidad: number; notas: string; importe:
 
 function useEstadoPedido(productos: ProductoPedido[]) {
   const carrito = useSyncExternalStore(suscribir, leerActual, leerServidor);
-  const mesa = useSyncExternalStore(suscribir, leerMesa, () => null);
   const [estados, setEstados] = useState<Map<string, EstadoPlatillo>>();
   const [aviso, setAviso] = useState("");
   const panel = useRef<HTMLDialogElement>(null);
@@ -56,7 +55,6 @@ function useEstadoPedido(productos: ProductoPedido[]) {
     const pedibles = lineas.filter((l) => l.disponible);
     return {
       clave: carrito.clave,
-      mesa,
       lineas,
       sugerencias,
       piezas: lineas.reduce((t, l) => t + l.cantidad, 0),
@@ -77,10 +75,9 @@ function useEstadoPedido(productos: ProductoPedido[]) {
         panel.current?.showModal();
       },
       vaciar,
-      olvidarMesa,
       refrescar,
     };
-  }, [productos, estados, carrito, mesa, aviso, refrescar]);
+  }, [productos, estados, carrito, aviso, refrescar]);
 }
 
 const Contexto = createContext<ReturnType<typeof useEstadoPedido> | null>(null);

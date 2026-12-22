@@ -1,0 +1,138 @@
+# Plan: cuenta de la mesa por QR o NFC
+
+Estado: **etapa 1 (cliente) construida el 22 de diciembre de 2026**. Falta la pantalla del mesero; mientras, se hace su trabajo con `supabase/operar-mesas.sql`. Las decisiones están al final.
+
+El cliente escanea su mesa, pide y avisa cuando quiere pagar. El mesero abre la mesa, sirve, cobra y se acerca cuando lo llaman. **En esta página no se paga.**
+
+## Dónde vive
+
+En este mismo proyecto, como módulo nuevo. Usa el mismo menú, precios, promociones, agotados y base. En otra carpeta habría que mantener dos menús.
+
+- Ruta propia: `/m/[codigo]`, sin la portada ni la barra del sitio, para que cargue rápido.
+- Código: `src/modulos/mesa/` (cuenta, comensales, ayuda, cobro) y `src/app/m/[codigo]/`.
+- Se reutilizan `menu` y `pedido` (cálculo de precios). El módulo `pago` no se usa aquí.
+- Se activa por restaurante con una capacidad en `src/config/versiones.ts`.
+
+## Recorrido del cliente
+
+1. **Escanea** el QR o acerca el celular al NFC. Los dos abren la misma dirección, única de esa mesa.
+2. **Pantalla de carga** con el logo, solo lo que tarde en abrir. Sin espera fingida.
+3. **Mesa por abrir:** si el mesero aún no la abre, ve "Avisamos a tu mesero" y puede consultar el menú y el Wi-Fi. Al abrirse, la pantalla cambia sola.
+4. **Inicio de la mesa:** "Mesa 5", y dos botones juntos: **Wi-Fi** y **Menú**. Abajo, fijos: Mi cuenta y Solicitar ayuda.
+5. **Se une** con su nombre. Si ya hay alguien, ve quiénes están y entra a la misma cuenta.
+6. **¿Tienes reservación?** Folio y últimos 4 dígitos del teléfono. El anticipo aparece como descuento.
+7. **Menú** en lista: foto, nombre, descripción corta, precio y botón para agregar. Categorías fijas arriba.
+8. **Envía a cocina** lo suyo. Puede pedir más veces; todo se suma a la cuenta.
+9. **Mi cuenta:** lo de todos, separado por persona, con el estado de cada platillo.
+10. **Pide la cuenta** al final y dice cómo va a pagar. El mesero cobra y cierra la mesa.
+
+### Wi-Fi
+
+Una página web no puede conectar el celular sola. Se muestra la red y la contraseña con un botón para copiarla. En el soporte de la mesa puede ir también un QR de Wi-Fi, que sí conecta al escanearlo con la cámara.
+
+### Pedir la cuenta
+
+El cliente toca "Quiero pagar" y elige:
+
+- **Con qué:** efectivo o tarjeta. En efectivo puede decir con cuánto paga, para que le lleven cambio.
+- **Qué paga:** toda la cuenta, solo lo suyo o partes iguales. La página calcula el importe; no cobra nada.
+
+El mesero recibe el aviso con mesa, importe y forma de pago, para ir por el dinero o llevar la terminal. El cliente ve "Tu mesero va en camino con la terminal". El mesero registra el cobro y cierra la mesa cuando el saldo queda en cero.
+
+- El anticipo de la reservación se descuenta una sola vez. En "lo mío" y "partes iguales" se reparte entre todos.
+- Mientras nadie pague, se puede seguir pidiendo.
+
+### Solicitar ayuda
+
+Botón siempre visible con motivos rápidos: atención, cubiertos o servilletas, algo salió mal. El cliente ve "Avisamos a tu mesero" y luego "Ya va en camino". Una sola solicitud abierta por mesa y motivo, para que no se repita.
+
+## Lado del mesero
+
+Sin esta parte, nadie recibe la ayuda. **Se hace después de la del cliente.** Pantalla para celular con acceso de personal:
+
+- Sus mesas, con aviso y sonido cuando piden ayuda. Marca "voy" y "atendida".
+- Si nadie responde en 2 minutos, avisa a todos los meseros y al encargado.
+- Platillos listos para llevar.
+- Abrir, cambiar de mesa y cerrar cuentas; registrar pagos en efectivo o terminal.
+- El encargado asigna qué mesas atiende cada mesero.
+
+## Base de datos
+
+El esquema solo crece; lo que ya usa el tablero no cambia.
+
+| Tabla | Para qué |
+|---|---|
+| `mesa_codigos` | Código aleatorio en la dirección. En tabla aparte porque el público puede leer `mesas`. Se puede cambiar si se filtra |
+| `wifi_clientes` | Red y contraseña. Solo se entregan con el código de una mesa |
+| `cuentas` | Una abierta por mesa: apertura, estado, reservación ligada |
+| `comensales` | Personas de la cuenta. Cada celular tiene su llave privada |
+| `pedidos` + `cuenta_id`, `comensal_id` | Cada envío a cocina sigue siendo un pedido normal |
+| `pedido_partidas` + `compartida` | Se reparte entre todos |
+| `solicitudes` | Abrir mesa, ayuda o cobro: motivo, forma de pago, importe, estado y quién la atendió |
+| `cuenta_cobros` | Lo que registra el mesero: importe, efectivo o terminal, y quién cobró |
+| `mesero_mesas` | Asignación, y rol `mesero` en `personal` |
+
+La base calcula totales, partes y saldo. El celular nunca manda importes que se crean sin revisar. Abrir, cobrar y cerrar solo lo puede hacer el personal.
+
+## Riesgos y cómo se cubren
+
+| Riesgo | Solución |
+|---|---|
+| Alguien guarda el enlace y pide desde su casa | El mesero acepta la mesa una vez al abrirse. El enlace deja de servir para pedir al cerrar la cuenta. **Queda un riesgo:** quien lo guardó puede entrar si la mesa está abierta con otros clientes. Se vería su nombre en la cuenta; si pasa, el encargado cambia el código |
+| Entrar a la cuenta de otra mesa | Código aleatorio, no el número de mesa. `?mesa=5` se podía adivinar y ya se retiró |
+| Usar el folio de otra reservación | Los folios son consecutivos: se pide también el teléfono. Solo sirve el mismo día y una vez |
+| Se van sin pagar | El mesero ve el saldo pendiente de sus mesas |
+| Clientes sin celular, sin batería o que no quieren usarlo | El mesero agrega a la misma cuenta desde su pantalla |
+| Dos personas piden pagar lo mismo | La base avisa lo que ya está pedido o cobrado y muestra solo el saldo |
+| Se cae la conexión | Reintentar no duplica pedidos ni pagos |
+
+## QR y NFC
+
+- **Tarjeta:** NTAG213 o NTAG215 (13.56 MHz). Con la dirección basta la más pequeña. Para mesas de metal, versión "on-metal".
+- **No sirven** las de 125 kHz (EM, EM4100, TK4100): el celular no las detecta y no guardan una dirección.
+- **Programarlas:** con el celular y una app como NFC Tools: Escribir, Agregar registro, URL, y acercar la tarjeta.
+- **Bloquearlas** para que nadie las cambie, solo con la dirección definitiva. No se puede deshacer.
+- **Dominio primero:** si cambia después, hay que reprogramar todas y reimprimir los QR.
+- Siempre QR y NFC juntos: no todos los celulares tienen NFC o lo traen encendido.
+- Los QR de todas las mesas salen listos para imprimir con `npm run qr` (ver README). La descarga desde una pantalla se hace con la del encargado.
+- El NFC normal se puede copiar. Existe NTAG 424 DNA, que cambia la dirección en cada toque, pero con la aceptación del mesero no hace falta al inicio.
+
+## Etapas
+
+1. **Cliente:** base completa, código por mesa, QR, inicio, Wi-Fi, menú, unirse, enviar a cocina, cuenta compartida, reservación, ayuda y pedir la cuenta.
+2. **Mesero:** abrir mesa, avisos, asignación, cobrar y cerrar.
+3. **Pruebas:** varios celulares en una mesa, Android y iPhone, red lenta, NFC real.
+
+Las funciones del mesero (abrir, atender, cobrar, cerrar) se crean y prueban en la base desde la etapa 1. Así la página del cliente se puede probar completa antes de que exista su pantalla.
+
+## Lo que ya está listo para la pantalla del mesero
+
+Se llaman con la sesión del mesero (`supabase.rpc`). La base revisa que sea `mesero` o `encargado` activo.
+
+| Función | Qué hace |
+|---|---|
+| `abrir_mesa(p_mesa)` | Abre la cuenta y atiende el aviso. Si ya estaba abierta, devuelve la misma |
+| `atender_solicitud(p_solicitud, p_estado)` | `en_camino`, `atendida` o `cancelada`. Solo la ayuda se marca como `atendida`; abrir y cobrar se atienden con su función |
+| `registrar_cobro(datos)` | `{cuenta_id, importe, forma_pago, clave, solicitud_id}`. `clave` es un UUID que se genera una vez por cobro y se repite al reintentar. `solicitud_id` es opcional |
+| `consultar_cuenta(p_cuenta)` | Total, anticipo, cobrado, saldo y lo que toca a cada persona |
+| `cerrar_cuenta(p_cuenta, p_con_saldo)` | Con saldo pendiente solo la cierra el encargado, con `p_con_saldo = true` |
+| `cambiar_codigo_mesa(p_mesa)` | Solo encargado. Hay que volver a imprimir el QR y grabar el NFC |
+
+**Escuchar:** `INSERT` y `UPDATE` de `solicitudes` y `cuentas` por tiempo real. Los avisos sin resolver son los de `estado` `pendiente` o `en_camino`. `creado_en` sirve para avisar a todos después de 2 minutos.
+
+**Errores:** `sin_permiso`, `solo_encargado`, `mesa_invalida`, `cuenta_invalida`, `cuenta_cerrada`, `solicitud_invalida`, `solicitud_cerrada` (otro ya la atendió o el cliente la canceló), `solicitud_sin_resolver`, `excede_saldo` y `saldo_pendiente` (los dos traen el saldo en el detalle), `datos_invalidos`, `version_sin_mesas`.
+
+**Todavía no existe en la base:** cambiar una cuenta de mesa, que el mesero agregue pedidos, y anular un cobro mal registrado.
+
+**Desde el primer cobro ya no se puede pedir con el celular,** para que no quede algo sin pagar. Para seguir pidiendo hay que cerrar la cuenta y abrir otra.
+
+## Fuera de esta entrega
+
+Pagos en la página (ni simulados), factura, impresora de cocina, punto de venta, inventario y app para instalar.
+
+## Decisiones aprobadas
+
+1. El mesero abre la mesa.
+2. La pantalla del mesero se hace en este proyecto, después de la del cliente. El tablero de cocina sigue siendo de Jeshua.
+3. Se paga al final. El cliente avisa si pagará en efectivo o con tarjeta; no hay pagos en la página por el momento.
+4. Va en la versión Avanzado para el demo.

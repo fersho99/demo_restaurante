@@ -52,14 +52,14 @@ const config: NextConfig = {
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
       ],
     },
-    // La dirección lleva la llave del pedido de un cliente.
-    {
-      source: "/pedido/:token",
+    // La dirección lleva la llave del pedido de un cliente o el código de una mesa.
+    ...["/pedido/:token", "/m/:codigo*"].map((source) => ({
+      source,
       headers: [
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],
-    },
+    })),
   ],
 };
 

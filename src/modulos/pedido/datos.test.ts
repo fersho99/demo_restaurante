@@ -6,7 +6,6 @@ import { mensajeWhatsApp } from "./mensaje";
 const base = {
   clave: "00000000-0000-4000-8000-000000000009",
   tipo: "recoger" as const,
-  mesa: null,
   nombre: "Ana Prueba",
   telefono: "662 123 4567",
   aviso: true as const,
@@ -20,10 +19,8 @@ describe("datos del pedido", () => {
     for (const t of ["6621234567", "(662) 123-4567", "+52 662 123 4567", "+521 662 123 4567"]) expect(limpiarTelefono(t)).toBe("6621234567");
   });
   it("acepta uno completo", () => expect(errores({})).toEqual([]));
-  it("pide teléfono solo fuera de la mesa", () => {
-    expect(errores({ telefono: "123" })).toEqual(["telefono"]);
-    expect(errores({ tipo: "mesa", mesa: 5, telefono: "" })).toEqual([]);
-  });
+  it("pide teléfono", () => expect(errores({ telefono: "123" })).toEqual(["telefono"]));
+  it("ya no acepta pedidos de mesa sin pagar", () => expect(errores({ tipo: "mesa", mesa: 5 })).toEqual(["tipo"]));
   it("pide dirección a domicilio", () => expect(errores({ tipo: "domicilio" })).toEqual(["direccion"]));
   it("exige el aviso", () => expect(errores({ aviso: false })).toEqual(["aviso"]));
   it("marca todos los errores a la vez", () =>

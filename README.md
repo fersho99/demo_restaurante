@@ -17,7 +17,7 @@ Abre http://localhost:3000. Cada arranque empieza con la base recién creada. Pa
 
 ```
 src/app/        rutas; solo arman módulos
-src/modulos/    una carpeta por función: menu, pedido, promociones, sucursal, portada
+src/modulos/    una carpeta por función: menu, pedido, mesa, promociones, sucursal, portada
 src/ui/         piezas sin conocimiento del restaurante: botón, cantidad
 src/config/     qué incluye cada versión contratada
 src/lib/        Supabase, formato de precios, WhatsApp
@@ -37,7 +37,22 @@ pruebas/        base de datos y recorridos en navegador
 3. Sube las fotos al bucket `menu`.
 4. Publica el proyecto con las variables de `.env.example`. `SUPABASE_SECRET_KEY` y `REVALIDAR_SECRETO` nunca llevan el prefijo `NEXT_PUBLIC_`.
 5. En Supabase, crea un webhook para `INSERT`, `UPDATE` y `DELETE` de `negocio`, `horarios`, `categorias`, `platillos` y `promociones`: `POST https://<sitio>/api/revalidar` con el encabezado `Authorization: Bearer <REVALIDAR_SECRETO>`.
-6. Haz un pedido de prueba y confirma que llega al tablero.
+6. Pon el Wi-Fi para clientes en `wifi_clientes`. Sin esa fila, el botón no aparece.
+7. Con el dominio definitivo, saca los QR de las mesas (abajo).
+8. Haz un pedido de prueba para recoger y otro desde una mesa, y confirma que llegan al tablero.
+
+### QR y NFC de las mesas
+
+1. En el editor SQL de Supabase, corre la última consulta de `supabase/operar-mesas.sql` y exporta el resultado como CSV. Guárdalo en `codigos-qr/`, que no se sube al repositorio.
+2. `npm run qr -- codigos-qr/<archivo>.csv https://<sitio>`
+3. Imprime `codigos-qr/mesas.pdf`, con cuatro tarjetas por hoja carta. `codigos-qr/direcciones.txt` trae la dirección de cada mesa para grabar los NFC.
+
+Si cambia el dominio, hay que imprimir y grabar todo otra vez.
+
+### Hacer de mesero mientras no exista su pantalla
+
+- **En Supabase:** `supabase/operar-mesas.sql` trae cómo abrir una mesa, ver avisos, cobrar y cerrar.
+- **En el demo local**, con `npm run demo` corriendo: `npm run mesa -- direccion 5` da la dirección de la mesa y `npm run mesa -- abrir 5` la abre. También `voy`, `atender`, `cobrar` y `cerrar`.
 
 ### Seguridad antes de abrir al público
 

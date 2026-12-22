@@ -66,7 +66,7 @@ describe("tablero", () => {
     expect((await como("authenticated", AJENO, "update platillos set precio = 1")).cambios).toBe(0);
   });
   it("cocina cambia el estado y queda en el historial", async () => {
-    expect((await como("authenticated", COCINA, "select * from pedidos")).filas).toHaveLength(4);
+    expect((await como("authenticated", COCINA, "select * from pedidos where cuenta_id is null")).filas).toHaveLength(4);
     expect((await como("authenticated", COCINA, "update pedidos set estado = 'en_cocina' where folio = 1")).cambios).toBe(1);
     expect((await uno("select cambiado_por from pedido_eventos where pedido_id = (select id from pedidos where folio = 1) order by id desc")).cambiado_por).toBe(COCINA);
   });
