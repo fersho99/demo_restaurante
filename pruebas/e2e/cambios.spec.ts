@@ -82,7 +82,8 @@ test("con las reservaciones en pausa no aparecen la sección ni el enlace", asyn
   await sql("update negocio set acepta_reservaciones = false");
   await revalidar(request);
   await page.goto("/");
-  await expect(page.locator('#reservar, a[href="/#reservar"]')).toHaveCount(0);
+  await expect(page.locator('#reservar, a[href$="#reservar"]')).toHaveCount(0);
+  await expect(page.locator("#inicio").getByRole("link", { name: "Cómo llegar" })).toBeVisible();
   await sql("update negocio set acepta_reservaciones = true");
   await revalidar(request);
 });

@@ -18,10 +18,10 @@ function versiones(src: string, calidad: number) {
   return (ancho: number) => (lista.find(([, w]) => parseInt(w) >= ancho) ?? lista.at(-1)!)[0];
 }
 
-type Props = { negocio: Negocio; foto: string; platillos: Platillo[]; horarios: Horario[] };
+type Props = { negocio: Negocio; foto: string; platillos: Platillo[]; horarios: Horario[]; conReservas: boolean };
 
 /** Con dos o más platillos ubicados en la foto, la recorre. Si no, es una portada fija. */
-export function Portada({ negocio: n, foto, platillos, horarios }: Props) {
+export function Portada({ negocio: n, foto, platillos, horarios, conReservas }: Props) {
   const ubicados = platillos
     .filter((p) => p.destacado && p.disponible && p.foco_x !== null && p.foco_y !== null && p.foco_ancho !== null)
     .sort((a, b) => a.destacado_orden - b.destacado_orden);
@@ -60,7 +60,7 @@ export function Portada({ negocio: n, foto, platillos, horarios }: Props) {
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Boton href="#menu" className="flex-1 px-4 whitespace-nowrap min-[900px]:flex-none min-[900px]:px-7">Ver el menú</Boton>
-            <Boton href="#visita" tono="claro" className="flex-1 px-4 whitespace-nowrap min-[900px]:flex-none min-[900px]:px-7">Cómo llegar</Boton>
+            <Boton href={conReservas ? "#reservar" : "#visita"} tono="claro" className="flex-1 px-4 whitespace-nowrap min-[900px]:flex-none min-[900px]:px-7">{conReservas ? "Reservar mesa" : "Cómo llegar"}</Boton>
           </div>
         </div>
         {destacados.map((p, i) => (

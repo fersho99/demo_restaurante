@@ -15,10 +15,11 @@ async function llenar(page: Page, nombre: string, tel: string) {
   return f;
 }
 
-test("reserva una mesa y la ofrece por WhatsApp", async ({ page, isMobile }, info) => {
+test("reserva una mesa y la ofrece por WhatsApp", async ({ page }, info) => {
   const nombre = `Ivo ${info.project.name}`;
   await page.goto("/");
-  if (!isMobile && info.project.name === "escritorio") await page.getByRole("banner").getByRole("link", { name: "Reservar" }).click();
+  await page.locator("#inicio").getByRole("link", { name: "Reservar mesa" }).click();
+  await expect(page.getByRole("heading", { name: "Reserva tu mesa" })).toBeInViewport();
   const f = page.getByRole("form", { name: "Reservar mesa" });
   await f.getByRole("button", { name: "Reservar mesa" }).click();
   for (const t of ["Escribe tu nombre.", "Escribe un teléfono de 10 dígitos.", "Elige cuántas personas son.", "Elige la fecha.", "Elige la hora.", "Elige una zona.", "Acepta el aviso de privacidad para reservar."])

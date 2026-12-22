@@ -4,9 +4,9 @@
   --color-oscuro: var(--oscuro);
   --color-oscuro-claro: color-mix(in srgb, var(--oscuro) 84%, white);
   --color-acento: var(--acento);
-  --color-acento-fuerte: color-mix(in srgb, var(--acento) 78%, white);
+  --color-acento-fuerte: color-mix(in srgb, var(--acento) 86%, black);
   --color-sobre-acento: var(--sobre-acento);
-  --color-acento-en-oscuro: color-mix(in srgb, var(--acento) 80%, white);
+  --color-acento-en-oscuro: color-mix(in srgb, var(--acento) 55%, white);
   --color-papel: #faf8f5;
   --color-suave: #62564e;
   --color-niebla: #f1eeec;
