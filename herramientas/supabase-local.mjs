@@ -1,9 +1,14 @@
 // Responde la pequeña parte de la API REST de Supabase que usa la web.
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import { crearBase } from "./base-local.mjs";
 
 export const CLAVE_PUBLICA = "local-publica";
 export const CLAVE_SECRETA = "local-secreta";
+
+/** Personal inventado: solo existe en esta base en memoria. En Supabase, cada cuenta se crea en Authentication. */
+const CLAVE_LOCAL = "solo-en-local";
+const PERSONAL = { mesero: "Luis", mesera: "Sofía", encargado: "Elena", cocina: "Raúl" };
 
 const nombre = (v) => {
   if (!/^[a-z_]+$/.test(v)) throw Object.assign(new Error(`nombre no válido: ${v}`), { code: "PGRST100" });
@@ -12,6 +17,14 @@ const nombre = (v) => {
 
 export async function iniciarSupabaseLocal(puerto = 54399) {
   const db = await crearBase();
+  const cuentas = new Map();
+  for (const [rol, quien] of Object.entries(PERSONAL)) {
+    const id = randomUUID();
+    await db.query("insert into auth.users (id) values ($1)", [id]);
+    await db.query("insert into public.personal (usuario_id, nombre, rol) values ($1, $2, $3)", [id, quien, rol === "mesera" ? "mesero" : rol]);
+    cuentas.set(`${rol}@local.test`, id);
+  }
+  const sesiones = new Map();
   let fila = Promise.resolve();
   const enTurno = (tarea) => (fila = fila.then(tarea, tarea));
 
@@ -34,8 +47,26 @@ export async function iniciarSupabaseLocal(puerto = 54399) {
       return enTurno(() => db.query(cuerpo)).then((r) => responder(200, r.rows), (e) => responder(400, { message: e.message }));
     }
 
-    const rol = { [CLAVE_PUBLICA]: "anon", [CLAVE_SECRETA]: "service_role" }[req.headers.apikey];
+    let rol = { [CLAVE_PUBLICA]: "anon", [CLAVE_SECRETA]: "service_role" }[req.headers.apikey];
     if (!rol) return responder(401, { message: "Invalid API key" });
+    const llave = req.headers.authorization?.replace(/^Bearer /, "");
+
+    // Lo mínimo de Supabase Auth: entrar, renovar y salir.
+    if (url.pathname === "/auth/v1/token") {
+      const d = JSON.parse(cuerpo || "{}");
+      const usuario = url.searchParams.get("grant_type") === "password" ? d.password === CLAVE_LOCAL && cuentas.get(d.email) : sesiones.get(d.refresh_token);
+      if (!usuario) return responder(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+      const [acceso, renovar] = [`a-${randomUUID()}`, `r-${randomUUID()}`];
+      sesiones.set(acceso, usuario).set(renovar, usuario);
+      return responder(200, { access_token: acceso, refresh_token: renovar, token_type: "bearer", expires_in: 3600, user: { id: usuario, aud: "authenticated" } });
+    }
+    if (url.pathname === "/auth/v1/logout") {
+      sesiones.delete(llave);
+      return responder(200, {});
+    }
+    const usuario = llave?.startsWith("a-") ? sesiones.get(llave) : "";
+    if (usuario === undefined && llave?.startsWith("a-")) return responder(401, { code: "PGRST301", message: "JWT expired" });
+    if (usuario) rol = "authenticated";
     const ruta = url.pathname.replace(/^\/rest\/v1\//, "");
 
     try {
@@ -62,11 +93,11 @@ export async function iniciarSupabaseLocal(puerto = 54399) {
           sql = `select coalesce(jsonb_agg(to_jsonb(t)), '[]') as r from (select ${columnas} from public.${nombre(ruta)}
             ${filtros.length ? `where ${filtros.join(" and ")}` : ""} ${orden ? `order by ${orden}` : ""}) t`;
         }
-        await db.exec(`set role ${rol}`);
+        await db.exec(`set request.jwt.claim.sub = '${usuario ?? ""}'; set role ${rol}`);
         try {
           return (await db.query(sql, valores)).rows[0].r;
         } finally {
-          await db.exec("reset role");
+          await db.exec("reset role; reset request.jwt.claim.sub");
         }
       });
       if (req.headers.accept?.includes("pgrst.object")) {

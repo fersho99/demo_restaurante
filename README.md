@@ -17,7 +17,7 @@ Abre http://localhost:3000. Cada arranque empieza con la base recién creada. Pa
 
 ```
 src/app/        rutas; solo arman módulos
-src/modulos/    una carpeta por función: menu, pedido, mesa, promociones, sucursal, portada
+src/modulos/    una carpeta por función: menu, pedido, mesa, mesero, promociones, sucursal, portada
 src/ui/         piezas sin conocimiento del restaurante: botón, cantidad
 src/config/     qué incluye cada versión contratada
 src/lib/        Supabase, formato de precios, WhatsApp
@@ -38,8 +38,9 @@ pruebas/        base de datos y recorridos en navegador
 4. Publica el proyecto con las variables de `.env.example`. `SUPABASE_SECRET_KEY` y `REVALIDAR_SECRETO` nunca llevan el prefijo `NEXT_PUBLIC_`.
 5. En Supabase, crea un webhook para `INSERT`, `UPDATE` y `DELETE` de `negocio`, `horarios`, `categorias`, `platillos` y `promociones`: `POST https://<sitio>/api/revalidar` con el encabezado `Authorization: Bearer <REVALIDAR_SECRETO>`.
 6. Pon el Wi-Fi para clientes en `wifi_clientes`. Sin esa fila, el botón no aparece.
-7. Con el dominio definitivo, saca los QR de las mesas (abajo).
-8. Haz un pedido de prueba para recoger y otro desde una mesa, y confirma que llegan al tablero.
+7. Da de alta al encargado y a los meseros con `supabase/agregar-personal.sql`. Entran en `https://<sitio>/mesero`.
+8. Con el dominio definitivo, saca los QR de las mesas (abajo).
+9. Haz un pedido de prueba para recoger y otro desde una mesa, y confirma que llegan al tablero.
 
 ### QR y NFC de las mesas
 
@@ -49,10 +50,13 @@ pruebas/        base de datos y recorridos en navegador
 
 Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 
-### Hacer de mesero mientras no exista su pantalla
+### Pantalla del mesero
 
-- **En Supabase:** `supabase/operar-mesas.sql` trae cómo abrir una mesa, ver avisos, cobrar y cerrar.
-- **En el demo local**, con `npm run demo` corriendo: `npm run mesa -- direccion 5` da la dirección de la mesa y `npm run mesa -- abrir 5` la abre. También `voy`, `atender`, `cobrar` y `cerrar`.
+- Está en `/mesero`. El encargado entra ahí mismo: toca su nombre para asignar mesas, y puede anular cobros o cerrar con saldo.
+- Los avisos llegan con la pantalla abierta. Con el celular bloqueado no suenan.
+- **En el demo local**, con `npm run demo` corriendo, entra con `mesero@local.test`, `mesera@local.test` o `encargado@local.test` y la contraseña `solo-en-local`. Esas cuentas solo existen en la base en memoria.
+- **Sin la pantalla:** `supabase/operar-mesas.sql` trae cómo abrir una mesa, ver avisos, cobrar y cerrar.
+- **Para probar solo al cliente** en el demo local: `npm run mesa -- direccion 5` da la dirección de la mesa y `npm run mesa -- abrir 5` la abre. También `voy`, `atender`, `cobrar` y `cerrar`.
 
 ### Seguridad antes de abrir al público
 

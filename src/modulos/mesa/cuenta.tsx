@@ -7,7 +7,7 @@ import { Boton } from "@/ui/boton";
 import { cancelarCobro } from "./acciones";
 import type { Cobro, EstadoUnido, PartidaCuenta } from "./datos";
 import { Encabezado } from "./encabezado";
-import { Falla } from "./hoja";
+import { Falla } from "@/ui/hoja";
 import type { Mesa } from "./usar-mesa";
 
 const ESTADOS: Record<EstadoPedido, string> = { recibido: "Enviado a cocina", en_cocina: "Preparándose", listo: "Listo para servir", entregado: "En tu mesa", cancelado: "Cancelado" };
@@ -52,7 +52,7 @@ export function CuentaMesa({ codigo, mesa, cuenta: c, noticia, onPagar, onReserv
         )}
         <div className="grid gap-2.5">
           {libre && !mio && <Boton onClick={onPagar} className="w-full">Quiero pagar</Boton>}
-          {renglones.length > 0 && !c.cobrado && <Boton href="#menu" tono="oscuro" className="w-full">Pedir algo más</Boton>}
+          {renglones.length > 0 && <Boton href="#menu" tono="oscuro" className="w-full">Pedir algo más</Boton>}
           {!c.reservacion && !c.cobrado && <button type="button" onClick={onReservacion} className="min-h-11 underline underline-offset-5">Tengo una reservación</button>}
         </div>
         {c.reservacion && <p className="-mt-4 text-center text-suave">Reservación {c.reservacion.folio} a nombre de {c.reservacion.nombre}.</p>}

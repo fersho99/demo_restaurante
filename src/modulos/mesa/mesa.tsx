@@ -7,19 +7,21 @@ import { Boton } from "@/ui/boton";
 import { avisarLlegada, salir } from "./acciones";
 import { CartaMesa } from "./carta";
 import { CuentaMesa } from "./cuenta";
+import { Encabezado } from "./encabezado";
 import type { EstadoMesa, Wifi } from "./datos";
-import { estaUnido, HojaAyuda, HojaComanda, HojaPagar, HojaReservacion, HojaUnirse, HojaWifi, lista } from "./hojas";
+import { estaUnido, HojaAyuda, HojaComanda, HojaPagar, HojaPlatillo, HojaReservacion, HojaUnirse, HojaWifi, lista } from "./hojas";
 import { type Producto, useMesa } from "./usar-mesa";
 import { alTocarEnlace, irA, useVista, type Vista } from "./vista";
 
 type Props = { codigo: string; negocio: string; foto: string | null; inicial: EstadoMesa; productos: Producto[]; wifi: Wifi };
-type NombreHoja = "wifi" | "unirse" | "reservacion" | "ayuda" | "comanda" | "pagar";
+type NombreHoja = "wifi" | "unirse" | "reservacion" | "ayuda" | "comanda" | "pagar" | "platillo";
 
 export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: Props) {
   const mesa = useMesa(codigo, inicial, productos);
   const { estado, ejecutar } = mesa;
   const vista = useVista();
   const [hoja, setHoja] = useState<NombreHoja>();
+  const [visto, setVisto] = useState<string>();
   /** Lo que acaba de pasar. Va en Mi cuenta, donde se ve el resultado, hasta que salga de ahí. */
   const [noticia, setNoticia] = useState("");
   /** Qué quería hacer cuando se le pidió el nombre: agregar un platillo o ver la cuenta. */
@@ -72,6 +74,8 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
 
   const otros = estado.fase === "abierta" ? estado.comensales.filter((c) => c.id !== estado.yo).map((c) => c.nombre) : [];
   const ayuda = estado.avisos.filter((a) => a.tipo === "ayuda");
+  const agregar = (id: string) => (unido ? mesa.cambiarCantidad(id, 1) : pedirNombre({ agregar: id }));
+  const platillo = mesa.carta.find((p) => p.id === visto);
   const conPedido = vista === "menu" && mesa.piezas > 0;
 
   return (
@@ -99,15 +103,17 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
             </div>
           </Portada>
         )}
-        {vista === "menu" && <CartaMesa mesa={mesa} puedePedir={!porAbrir && !unido?.cobrado} onAgregar={(id) => (unido ? mesa.cambiarCantidad(id, 1) : pedirNombre({ agregar: id }))} />}
+        {vista === "menu" && <CartaMesa mesa={mesa} puedePedir={!porAbrir} onAgregar={agregar} onVer={(id) => { setVisto(id); setHoja("platillo"); }} />}
         {vista === "cuenta" && (unido ? (
           <CuentaMesa codigo={codigo} mesa={mesa} cuenta={unido} noticia={noticia} onPagar={() => setHoja("pagar")} onReservacion={() => setHoja("reservacion")} />
         ) : (
-          <div className="mx-auto grid max-w-[680px] justify-items-start gap-5 px-5 pt-16">
-            <h1 className="titulo-2">Mi cuenta</h1>
+          <>
+            <Encabezado titulo="Mi cuenta" mesa={estado.mesa} angosto />
+            <div className="mx-auto grid max-w-[680px] justify-items-start gap-5 px-5 pt-6">
             <p className="text-lg">{porAbrir ? "Tu mesero todavía no abre la mesa. Cuando pidan algo, lo verás aquí." : "Entra con tu nombre para ver lo que han pedido en la mesa."}</p>
             {porAbrir ? <Boton href="#menu">Ver el menú</Boton> : <Boton onClick={() => pedirNombre({})}>Entrar a la cuenta</Boton>}
-          </div>
+            </div>
+          </>
         ))}
       </main>
 
@@ -132,6 +138,17 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
 
       {wifi && <HojaWifi abierta={hoja === "wifi"} onCerrar={cerrar} wifi={wifi} />}
       <HojaAyuda abierta={hoja === "ayuda"} onCerrar={cerrar} codigo={codigo} mesa={mesa} />
+      {platillo && (
+        <HojaPlatillo
+          abierta={hoja === "platillo"}
+          onCerrar={() => hoja === "platillo" && cerrar()}
+          producto={platillo}
+          cantidad={mesa.lineas.find((l) => l.id === platillo.id)?.cantidad ?? 0}
+          puedePedir={!porAbrir}
+          onAgregar={() => { cerrar(); agregar(platillo.id); }}
+          onCambio={(d) => mesa.cambiarCantidad(platillo.id, d)}
+        />
+      )}
       {estado.fase === "abierta" && (
         <>
           <HojaUnirse abierta={hoja === "unirse"} onCerrar={() => hoja === "unirse" && cerrar()} codigo={codigo} mesa={mesa} onUnido={alUnirse} />

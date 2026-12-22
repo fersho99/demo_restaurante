@@ -1,6 +1,6 @@
 # Plan: cuenta de la mesa por QR o NFC
 
-Estado: **etapa 1 (cliente) construida el 22 de diciembre de 2026**. Falta la pantalla del mesero; mientras, se hace su trabajo con `supabase/operar-mesas.sql`. Las decisiones están al final.
+Estado: **etapas 1 (cliente) y 2 (mesero) construidas el 22 de diciembre de 2026**. Falta la etapa 3, con celulares reales. Las decisiones están al final.
 
 El cliente escanea su mesa, pide y avisa cuando quiere pagar. El mesero abre la mesa, sirve, cobra y se acerca cuando lo llaman. **En esta página no se paga.**
 
@@ -40,7 +40,8 @@ El cliente toca "Quiero pagar" y elige:
 El mesero recibe el aviso con mesa, importe y forma de pago, para ir por el dinero o llevar la terminal. El cliente ve "Tu mesero va en camino con la terminal". El mesero registra el cobro y cierra la mesa cuando el saldo queda en cero.
 
 - El anticipo de la reservación se descuenta una sola vez. En "lo mío" y "partes iguales" se reparte entre todos.
-- Mientras nadie pague, se puede seguir pidiendo.
+- Se puede seguir pidiendo aunque alguien ya haya pagado. Si la cuenta quedó en cero, lo nuevo se reparte aparte: nadie vuelve a deber lo que ya pagó.
+- Con una sola persona no se pregunta qué va a pagar.
 
 ### Solicitar ayuda
 
@@ -48,13 +49,16 @@ Botón siempre visible con motivos rápidos: atención, cubiertos o servilletas,
 
 ## Lado del mesero
 
-Sin esta parte, nadie recibe la ayuda. **Se hace después de la del cliente.** Pantalla para celular con acceso de personal:
+Pantalla para celular en `/mesero`, con cuenta de personal. Código en `src/modulos/mesero/`.
 
 - Sus mesas, con aviso y sonido cuando piden ayuda. Marca "voy" y "atendida".
 - Si nadie responde en 2 minutos, avisa a todos los meseros y al encargado.
 - Platillos listos para llevar.
 - Abrir, cambiar de mesa y cerrar cuentas; registrar pagos en efectivo o terminal.
-- El encargado asigna qué mesas atiende cada mesero.
+- Agregar platillos para alguien o para toda la mesa.
+- El encargado asigna qué mesas atiende cada mesero, anula cobros mal registrados y cierra con saldo pendiente.
+
+Una mesa sin asignar le avisa a todos. La pantalla consulta cada 3.5 segundos y repite el sonido cada 30 mientras nadie atienda. **Límite:** con el celular bloqueado o la página cerrada no suena; por eso mantiene la pantalla encendida.
 
 ## Base de datos
 
@@ -103,9 +107,7 @@ La base calcula totales, partes y saldo. El celular nunca manda importes que se 
 2. **Mesero:** abrir mesa, avisos, asignación, cobrar y cerrar.
 3. **Pruebas:** varios celulares en una mesa, Android y iPhone, red lenta, NFC real.
 
-Las funciones del mesero (abrir, atender, cobrar, cerrar) se crean y prueban en la base desde la etapa 1. Así la página del cliente se puede probar completa antes de que exista su pantalla.
-
-## Lo que ya está listo para la pantalla del mesero
+## Funciones del mesero
 
 Se llaman con la sesión del mesero (`supabase.rpc`). La base revisa que sea `mesero` o `encargado` activo.
 
@@ -113,18 +115,20 @@ Se llaman con la sesión del mesero (`supabase.rpc`). La base revisa que sea `me
 |---|---|
 | `abrir_mesa(p_mesa)` | Abre la cuenta y atiende el aviso. Si ya estaba abierta, devuelve la misma |
 | `atender_solicitud(p_solicitud, p_estado)` | `en_camino`, `atendida` o `cancelada`. Solo la ayuda se marca como `atendida`; abrir y cobrar se atienden con su función |
-| `registrar_cobro(datos)` | `{cuenta_id, importe, forma_pago, clave, solicitud_id}`. `clave` es un UUID que se genera una vez por cobro y se repite al reintentar. `solicitud_id` es opcional |
+| `registrar_cobro(datos)` | `{cuenta_id, importe, forma_pago, clave, solicitud_id, comensal_id}`. `clave` es un UUID que se genera una vez por cobro y se repite al reintentar. `solicitud_id` y `comensal_id` son opcionales |
+| `mesero_estado()` | Todo lo que muestra la pantalla: mesas, cuentas, avisos y, para el encargado, el equipo |
+| `mesero_pedir(p_cuenta, datos)` | `{clave_cliente, comensal_id, total_visto, partidas}`. Sin `comensal_id` es para toda la mesa |
+| `entregar_pedido(p_pedido)` | Lo marca como servido |
+| `cambiar_mesa(p_cuenta, p_mesa)` | La mesa nueva debe estar libre. El código anterior les sigue sirviendo solo a quienes ya estaban en la cuenta |
+| `anular_cobro(p_cobro)` | Solo encargado. El cobro se conserva marcado, pero ya no suma |
+| `asignar_mesa(p_usuario, p_mesa, p_asignar)` | Solo encargado |
 | `consultar_cuenta(p_cuenta)` | Total, anticipo, cobrado, saldo y lo que toca a cada persona |
 | `cerrar_cuenta(p_cuenta, p_con_saldo)` | Con saldo pendiente solo la cierra el encargado, con `p_con_saldo = true` |
 | `cambiar_codigo_mesa(p_mesa)` | Solo encargado. Hay que volver a imprimir el QR y grabar el NFC |
 
 **Escuchar:** `INSERT` y `UPDATE` de `solicitudes` y `cuentas` por tiempo real. Los avisos sin resolver son los de `estado` `pendiente` o `en_camino`. `creado_en` sirve para avisar a todos después de 2 minutos.
 
-**Errores:** `sin_permiso`, `solo_encargado`, `mesa_invalida`, `cuenta_invalida`, `cuenta_cerrada`, `solicitud_invalida`, `solicitud_cerrada` (otro ya la atendió o el cliente la canceló), `solicitud_sin_resolver`, `excede_saldo` y `saldo_pendiente` (los dos traen el saldo en el detalle), `datos_invalidos`, `version_sin_mesas`.
-
-**Todavía no existe en la base:** cambiar una cuenta de mesa, que el mesero agregue pedidos, y anular un cobro mal registrado.
-
-**Desde el primer cobro ya no se puede pedir con el celular,** para que no quede algo sin pagar. Para seguir pidiendo hay que cerrar la cuenta y abrir otra.
+**Errores:** `sin_permiso`, `solo_encargado`, `mesa_invalida`, `mesa_ocupada`, `cobro_invalido`, `cuenta_invalida`, `cuenta_cerrada`, `solicitud_invalida`, `solicitud_cerrada` (otro ya la atendió o el cliente la canceló), `solicitud_sin_resolver`, `excede_saldo` y `saldo_pendiente` (los dos traen el saldo en el detalle), `datos_invalidos`, `version_sin_mesas`.
 
 ## Fuera de esta entrega
 

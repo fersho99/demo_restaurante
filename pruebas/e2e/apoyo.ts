@@ -53,3 +53,24 @@ export async function cabeEnPantalla(page: Page, bloque: string) {
     await expect.poll(fuera, { message: `a ${width} px` }).toBe(0);
   }
 }
+
+/** Cada prueba usa una mesa nueva, así pueden correr todas a la vez. */
+export async function nuevaMesa({ abierta = true } = {}) {
+  let id: unknown, numero = 0;
+  while (!id) {
+    numero = 100 + Math.floor(Math.random() * 9800);
+    id = (await sql(`insert into mesas (numero) values (${numero}) on conflict do nothing returning id`))[0]?.id;
+  }
+  const [{ codigo }] = (await sql(`select codigo from mesa_codigos where mesa_id = ${id}`)) as [{ codigo: string }];
+  const abrir = () => sql(`select privado.abrir_mesa(${id})`);
+  if (abierta) await abrir();
+  const enMesa = `mesa_id = ${id}`;
+  return {
+    id, numero, ruta: `/m/${codigo}`, abrir,
+    voy: () => sql(`select privado.atender_solicitud(id, 'en_camino') from solicitudes where ${enMesa} and estado = 'pendiente'`),
+    atender: () => sql(`select privado.atender_solicitud(id, 'atendida') from solicitudes where ${enMesa} and tipo = 'ayuda' and estado = 'en_camino'`),
+    cobrar: () => sql(`select privado.registrar_cobro(jsonb_build_object('clave', gen_random_uuid(), 'cuenta_id', cuenta_id, 'solicitud_id', id, 'importe', importe, 'forma_pago', forma_pago)) from solicitudes where ${enMesa} and tipo = 'cobro' and estado in ('pendiente', 'en_camino')`),
+    cerrar: () => sql(`select privado.cerrar_cuenta(id, true) from cuentas where ${enMesa} and estado = 'abierta'`),
+    pedidos: () => sql(`select id, folio, cliente_nombre, total::int, estado from pedidos where ${enMesa} order by folio`),
+  };
+}

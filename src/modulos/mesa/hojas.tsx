@@ -6,10 +6,10 @@ import { pesos } from "@/lib/formato";
 import { nuevaClave } from "@/modulos/pedido/carrito";
 import { Boton } from "@/ui/boton";
 import { Cantidad } from "@/ui/cantidad";
+import { atributos, Campo, Falla, Hoja } from "@/ui/hoja";
 import { enviarComanda, pedirAyuda, pedirCuenta, unirse, usarReservacion } from "./acciones";
 import { type Alcance, type EstadoMesa, type EstadoUnido, type Fallo, type FormaPago, type Motivo, MOTIVOS, parteIgual, type Wifi } from "./datos";
-import { atributos, Campo, Falla, Hoja } from "./hoja";
-import type { Mesa } from "./usar-mesa";
+import type { Mesa, Producto } from "./usar-mesa";
 
 type Comun = { abierta: boolean; onCerrar: () => void };
 type ConMesa = Comun & { codigo: string; mesa: Mesa };
@@ -145,6 +145,34 @@ export function HojaAyuda({ abierta, onCerrar, codigo, mesa }: ConMesa) {
   );
 }
 
+/** Foto grande y descripción completa: en la lista solo caben dos renglones. */
+export function HojaPlatillo({ abierta, onCerrar, producto: p, cantidad, puedePedir, onAgregar, onCambio }: Comun & { producto: Producto; cantidad: number; puedePedir: boolean; onAgregar: () => void; onCambio: (delta: number) => void }) {
+  return (
+    <Hoja
+      abierta={abierta}
+      titulo={p.nombre}
+      onCerrar={onCerrar}
+      pie={puedePedir && p.disponible && (cantidad ? (
+        <div className="flex gap-3">
+          <Cantidad valor={cantidad} nombre={p.nombre} maximo={50} onCambio={onCambio} className="h-13 flex-1 bg-niebla" />
+          <Boton onClick={onCerrar} className="flex-1">Listo</Boton>
+        </div>
+      ) : <Boton onClick={onAgregar} className="w-full">Agregar a mi pedido</Boton>)}
+    >
+      {p.imagen_url && (
+        <div className="relative aspect-4/3 overflow-hidden rounded-2xl bg-niebla">
+          <Image src={p.imagen_url} alt={p.imagen_alt || p.nombre} fill sizes="(min-width: 600px) 520px, 100vw" quality={70} className={`object-cover ${p.disponible ? "" : "opacity-45 grayscale"}`} />
+        </div>
+      )}
+      <p className="mt-5 text-xl font-bold tabular-nums">
+        {p.disponible ? pesos(p.precio) : "Agotado"}
+        {p.disponible && p.precio < p.precio_regular && <s className="ml-2.5 font-normal text-suave"><span className="sr-only">antes </span>{pesos(p.precio_regular)}</s>}
+      </p>
+      {p.descripcion && <p className="mt-2 text-lg">{p.descripcion}</p>}
+    </Hoja>
+  );
+}
+
 export function HojaComanda({ abierta, onCerrar, codigo, mesa, onEnviada }: ConMesa & { onEnviada: () => void }) {
   const [error, setError] = useState<Fallo>();
   const { lineas, piezas, subtotal, ocupado } = mesa;
@@ -215,19 +243,22 @@ export function HojaComanda({ abierta, onCerrar, codigo, mesa, onEnviada }: ConM
 }
 
 export function HojaPagar({ abierta, onCerrar, onAvisado, codigo, mesa, cuenta: c }: ConMesa & { cuenta: EstadoUnido; onAvisado: () => void }) {
-  const [alcance, setAlcance] = useState<Alcance>("todo");
+  const [elegido, setAlcance] = useState<Alcance>("todo");
   const [forma, setForma] = useState<FormaPago>();
   const [elegidas, setElegidas] = useState<number>();
   const [error, setError] = useState<Fallo>();
   const pagaCon = useRef<HTMLInputElement>(null);
 
+  // Con una sola persona las tres opciones serían la misma.
+  const solo = c.comensales.length < 2;
+  const alcance = solo ? "todo" : elegido;
   const partes = elegidas ?? Math.max(2, c.comensales.length);
   const apartado = c.cobros.reduce((t, x) => t + Math.round(x.importe * 100), 0) / 100;
   const libre = Math.max(0, Math.round((c.saldo - apartado) * 100) / 100);
   const opciones: { valor: Alcance; texto: string; importe: number }[] = [
     { valor: "todo", texto: libre < c.total - c.anticipo ? "Todo lo que falta" : "Toda la cuenta", importe: libre },
     { valor: "mio", texto: "Solo lo mío", importe: Math.min(libre, c.mio) },
-    { valor: "iguales", texto: "Partes iguales", importe: Math.min(libre, parteIgual(c.total - c.anticipo, partes)) },
+    { valor: "iguales", texto: "Partes iguales", importe: Math.min(libre, parteIgual(c.repartir ?? c.total - c.anticipo, partes)) },
   ];
   const importe = opciones.find((o) => o.valor === alcance)!.importe;
 
@@ -245,7 +276,9 @@ export function HojaPagar({ abierta, onCerrar, onAvisado, codigo, mesa, cuenta: 
   return (
     <Hoja abierta={abierta} titulo="Quiero pagar" onCerrar={onCerrar}>
       <form onSubmit={enviar} noValidate className="grid gap-7">
-        <fieldset className="grid min-w-0 gap-2.5">
+        {solo ? (
+          <p className="flex items-baseline justify-between gap-4 text-xl font-bold"><span>{opciones[0]!.texto}</span><span className="tabular-nums">{pesos(libre)}</span></p>
+        ) : <fieldset className="grid min-w-0 gap-2.5">
           <legend className="mb-2 font-semibold">¿Qué vas a pagar?</legend>
           {opciones.map((o) => (
             <label key={o.valor} className={opcion}>
@@ -264,7 +297,7 @@ export function HojaPagar({ abierta, onCerrar, onAvisado, codigo, mesa, cuenta: 
               </div>
             </div>
           )}
-        </fieldset>
+        </fieldset>}
         <fieldset className="min-w-0">
           <legend className="mb-2 font-semibold">¿Con qué?</legend>
           <div className="grid grid-cols-2 gap-2.5">

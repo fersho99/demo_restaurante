@@ -1,26 +1,6 @@
 import { type Browser, expect, type Page } from "@playwright/test";
-import { cabeEnPantalla, sql, test } from "./apoyo";
+import { cabeEnPantalla, nuevaMesa, sql, test } from "./apoyo";
 
-/** Cada prueba usa una mesa nueva, así pueden correr todas a la vez. */
-async function nuevaMesa({ abierta = true } = {}) {
-  let id: unknown, numero = 0;
-  while (!id) {
-    numero = 100 + Math.floor(Math.random() * 9800);
-    id = (await sql(`insert into mesas (numero) values (${numero}) on conflict do nothing returning id`))[0]?.id;
-  }
-  const [{ codigo }] = (await sql(`select codigo from mesa_codigos where mesa_id = ${id}`)) as [{ codigo: string }];
-  const abrir = () => sql(`select privado.abrir_mesa(${id})`);
-  if (abierta) await abrir();
-  const enMesa = `mesa_id = ${id}`;
-  return {
-    id, numero, ruta: `/m/${codigo}`, abrir,
-    voy: () => sql(`select privado.atender_solicitud(id, 'en_camino') from solicitudes where ${enMesa} and estado = 'pendiente'`),
-    atender: () => sql(`select privado.atender_solicitud(id, 'atendida') from solicitudes where ${enMesa} and tipo = 'ayuda' and estado = 'en_camino'`),
-    cobrar: () => sql(`select privado.registrar_cobro(jsonb_build_object('clave', gen_random_uuid(), 'cuenta_id', cuenta_id, 'solicitud_id', id, 'importe', importe, 'forma_pago', forma_pago)) from solicitudes where ${enMesa} and tipo = 'cobro' and estado in ('pendiente', 'en_camino')`),
-    cerrar: () => sql(`select privado.cerrar_cuenta(id, true) from cuentas where ${enMesa} and estado = 'abierta'`),
-    pedidos: () => sql(`select id, folio, cliente_nombre, total::int, estado from pedidos where ${enMesa} order by folio`),
-  };
-}
 const hoja = (page: Page, nombre: string) => page.getByRole("dialog", { name: nombre });
 const ver = (page: Page, vista: "Mi cuenta" | "Solicitar ayuda") => page.getByRole("navigation", { name: "Tu mesa" }).getByText(vista).click();
 const captura = async (page: Page, nombre: string) => {
@@ -350,7 +330,8 @@ test("se acomoda en todos los tamaños", async ({ page }, info) => {
         if (document.documentElement.scrollWidth > innerWidth) f.push("desborde horizontal");
         const barra = document.querySelector("nav[aria-label='Tu mesa']")!.getBoundingClientRect();
         document.querySelectorAll("main button, main a, nav a, nav button").forEach((e) => {
-          const r = e.getBoundingClientRect();
+          // El nombre del platillo se toca en todo el renglón.
+          const r = (e.matches("h3 button") ? e.closest("li")! : e).getBoundingClientRect();
           if (r.width && r.height < 43.5) f.push(`${e.textContent}: mide ${r.height}`);
         });
         const h1 = document.querySelector("h1")!;
@@ -369,4 +350,51 @@ test("se acomoda en todos los tamaños", async ({ page }, info) => {
       if ([320, 390, 1366].includes(width)) await page.screenshot({ path: `test-results/mesa-${width}-${vista.slice(1)}.png` });
     }
   }
+});
+
+test("tocar un platillo abre su foto y su descripción completa", async ({ page }) => {
+  const m = await nuevaMesa();
+  await page.goto(`${m.ruta}#menu`);
+  await page.getByRole("button", { name: "T-bone rebanado", exact: true }).click();
+  const h = hoja(page, "T-bone rebanado");
+  const [{ descripcion }] = (await sql("select descripcion from platillos where slug = 't-bone-rebanado'")) as [{ descripcion: string }];
+  await expect(h.getByText(descripcion)).toBeVisible();
+  await expect(h.getByRole("img")).toBeVisible();
+  await expect.poll(() => h.getByRole("img").evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth)).toBeTruthy();
+  await cabeEnPantalla(page, "dialog[open]");
+  await captura(page, "platillo");
+  await h.getByRole("button", { name: "Agregar a mi pedido" }).click();
+  await escribirNombre(page, "Ana");
+  await expect(page.getByRole("button", { name: "Ver mi pedido (1)" })).toBeVisible();
+  await page.getByRole("button", { name: "T-bone rebanado", exact: true }).click();
+  await h.getByRole("button", { name: "Agregar otro: T-bone rebanado" }).click();
+  await h.getByRole("button", { name: "Listo" }).click();
+  await expect(page.getByRole("button", { name: "Ver mi pedido (2)" })).toBeVisible();
+});
+
+test("con una sola persona no pregunta qué va a pagar, y después de pagar puede pedir más", async ({ page }) => {
+  test.setTimeout(25_000);
+  const m = await nuevaMesa();
+  await page.goto(`${m.ruta}#cuenta`);
+  await expect(page.getByRole("link", { name: `Mesa ${m.numero}`, exact: true })).toBeVisible();
+  await captura(page, "cuenta-sin-entrar");
+  await entrar(page, "Ana");
+  await page.getByRole("link", { name: "Ver el menú" }).click();
+  await agregar(page, "T-bone rebanado");
+  await enviar(page);
+  await page.getByRole("button", { name: "Quiero pagar" }).click();
+  const h = hoja(page, "Quiero pagar");
+  await expect(h.getByText("Toda la cuenta")).toBeVisible();
+  await expect(h.getByText(/Solo lo mío|Partes iguales/)).toHaveCount(0);
+  await h.getByText("Tarjeta", { exact: true }).click();
+  await captura(page, "pagar-solo");
+  await h.getByRole("button", { name: "Avisar a mi mesero" }).click();
+  await expect(page.getByRole("region", { name: "Tu pago" })).toContainText("$389");
+  await m.cobrar();
+  await expect(page.getByRole("region", { name: "Total de la mesa" })).toContainText("Falta por pagar$0", { timeout: 6000 });
+  await page.getByRole("link", { name: "Pedir algo más" }).click();
+  await agregar(page, "Agua de piña");
+  await enviar(page);
+  await expect(page.getByRole("region", { name: "Total de la mesa" })).toContainText("Falta por pagar$49");
+  await captura(page, "despues-de-pagar");
 });

@@ -23,6 +23,8 @@ export type Cuenta = {
   saldo: number;
   /** Lo que me falta pagar: lo que pedí, mi parte de lo compartido y del anticipo. */
   mio: number;
+  /** Lo que se divide en partes iguales: la cuenta menos el anticipo, sin lo que ya se pagó completo antes. */
+  repartir?: number;
   reservacion: { folio: number; nombre: string; anticipo: number } | null;
   pedidos: PedidoCuenta[];
   cobros: Cobro[];

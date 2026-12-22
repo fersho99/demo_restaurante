@@ -52,8 +52,8 @@ const config: NextConfig = {
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
       ],
     },
-    // La dirección lleva la llave del pedido de un cliente o el código de una mesa.
-    ...["/pedido/:token", "/m/:codigo*"].map((source) => ({
+    // La dirección lleva la llave del pedido de un cliente o el código de una mesa. La del mesero es solo del personal.
+    ...["/pedido/:token", "/m/:codigo*", "/mesero/:ruta*"].map((source) => ({
       source,
       headers: [
         { key: "Referrer-Policy", value: "no-referrer" },

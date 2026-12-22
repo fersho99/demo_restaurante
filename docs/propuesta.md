@@ -16,6 +16,7 @@ Marca ficticia del demo: Siete Sahuaros, asador en Hermosillo.
 | `/pedido` | Forma de entrega, datos, notas y aviso de privacidad | Enviar pedido | No | Sí |
 | `/pedido/[token]` | Confirmación con folio, estado y resumen | Enviar por WhatsApp | No | Sí |
 | `/m/[codigo]` | Cuenta de la mesa: Wi-Fi, menú, pedir, ver la cuenta, pedir ayuda y avisar cómo se va a pagar | Enviar a cocina | No | Sí |
+| `/mesero` | Personal: avisos con sonido, mesas, agregar platillos, cobrar, cambiar y cerrar. Pide cuenta | Atender el aviso | No | Sí |
 | `/aviso-de-privacidad` | Texto del aviso | Ninguna | Sí | Sí |
 
 El pedido se revisa en un panel que se abre sobre la página, con cantidades y notas por platillo. En celular, una barra inferior muestra el total mientras se elige.
@@ -147,7 +148,7 @@ El nombre, la dirección y las notas los escribe cualquier persona: muéstralos 
 
 ## Cuenta por mesa (nuevo, 22 de diciembre)
 
-Migración `20261226000000_cuenta_por_mesa.sql`. El plan completo y lo que usará la pantalla del mesero están en [plan-mesas.md](plan-mesas.md).
+Migraciones `20261226000000_cuenta_por_mesa.sql` y `20261227000000_pantalla_mesero.sql`. El plan completo está en [plan-mesas.md](plan-mesas.md).
 
 ### Qué cambia para el tablero de cocina
 
@@ -158,6 +159,9 @@ Casi nada. Cada envío desde una mesa entra a `pedidos` como siempre, con `tipo_
 - **El cliente ve cada cambio de `estado`:** `en_cocina` aparece como "Preparándose", `listo` como "Listo para servir" y `entregado` como "En tu mesa".
 - **Cancelar** un pedido lo quita de la cuenta y corrige los cobros que estén pendientes.
 - En una mesa, `pago` queda como `al_recibir`: el cobro se registra en `cuenta_cobros`, no en el pedido.
+- **El mesero también manda pedidos:** entran igual, con `cuenta_id`. Sin `comensal_id` son para toda la mesa, y `cliente_nombre` dice "Mesa 5".
+- **Si cambian de mesa,** se actualiza `mesa_id` en los pedidos que faltan servir. Conviene escuchar ese cambio.
+- **`listo` le avisa al mesero** que pase por él. Al tocar "Servido", el pedido queda como `entregado`.
 - **Rol nuevo `mesero` en `personal`:** ve pedidos y puede cambiar su estado, igual que cocina. No edita el menú.
 
 ### Quién puede hacer qué
@@ -166,6 +170,8 @@ Casi nada. Cada envío desde una mesa entra a `pedidos` como siempre, con `tipo_
 |---|---|---|---|---|
 | Ver una cuenta | Solo con el código de su mesa, y desde la web | Sí | Sí | Sí |
 | Abrir mesa, atender avisos y registrar cobros | No | No | Sí | Sí |
+| Agregar platillos, cambiar de mesa y marcar servido | No | No | Sí | Sí |
+| Anular un cobro mal registrado | No | No | No | Sí |
 | Cerrar una cuenta en cero | No | No | Sí | Sí |
 | Cerrar con saldo pendiente | No | No | No | Sí |
 | Ver y cambiar códigos de mesa | No | No | No | Sí |
@@ -176,6 +182,7 @@ Las tablas de cuentas no se escriben directo: solo cambian con las funciones. La
 ## Seguridad
 
 - **Mesas:** el código tiene 80 bits al azar y no aparece en ninguna consulta pública. Cada celular guarda una llave que la página no puede leer; la base solo conserva su huella. Al cerrar la cuenta, la llave deja de servir. Una reservación se puede intentar 5 veces por cuenta.
+- **Mesero:** la sesión va en dos cookies que la página no puede leer y que solo viajan a `/mesero`. Dura 16 horas. El servidor llama a la base con la sesión del mesero, nunca con la clave secreta. Quitarle el acceso en `personal` surte efecto al momento.
 - **Pedidos masivos:** en 10 minutos se aceptan hasta 3 por teléfono, 10 por mesa y 20 por conexión. Ese último es alto porque los clientes comparten el Wi-Fi del local. No se guarda la IP, solo una huella cifrada que se borra al recibir pedidos del día siguiente.
 - **Datos del cliente:** se validan en el servidor y otra vez en la base. Se quitan caracteres invisibles, y el nombre siempre queda en una línea.
 - **Pedidos ajenos:** solo se ven con su llave aleatoria. Esa página no se guarda en caché ni se indexa.

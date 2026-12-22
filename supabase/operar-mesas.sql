@@ -1,4 +1,4 @@
--- Hacer el trabajo del mesero desde el editor SQL de Supabase, mientras no exista su pantalla.
+-- Hacer el trabajo del mesero desde el editor SQL de Supabase, por si su pantalla (/mesero) no está disponible.
 -- No es una migración. Copia y corre una sola instrucción a la vez, cambiando el número de mesa.
 
 -- Abrir la mesa 5. El celular del cliente cambia solo en unos segundos.

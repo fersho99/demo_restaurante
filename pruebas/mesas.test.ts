@@ -374,14 +374,15 @@ describe("pagar y cerrar", () => {
     expect((await pedirCuenta(m.codigo, caro, "iguales", 3)).r!.importe).toBe(176.32);
     for (const p of [null, 1, 31]) expect((await pedirCuenta(m.codigo, m.ana, "iguales", p)).error).toBe("datos_invalidos");
   });
-  it("si piden algo más, el importe pendiente se actualiza; después de un cobro ya no se puede", async () => {
+  it("si piden algo más, el importe pendiente se actualiza, también después de un cobro", async () => {
     const m = await pareja();
     await pedirCuenta(m.codigo, m.ana, "todo", null, "efectivo", 500);
     await pedir(m.codigo, m.beto, [["camotes-asados", 1]]);
     expect((await estado(m.codigo, m.ana)).cobros).toMatchObject([{ importe: 529, paga_con: null }]);
     await cobrar(m.cuenta, 100);
     expect((await estado(m.codigo, m.ana)).cobros).toMatchObject([{ importe: 429 }]);
-    expect((await pedir(m.codigo, m.beto, [["camotes-asados", 1]])).error).toBe("cuenta_en_cobro");
+    expect((await pedir(m.codigo, m.beto, [["camotes-asados", 1]])).error).toBeUndefined();
+    expect(await estado(m.codigo, m.ana)).toMatchObject({ saldo: 514, cobros: [{ importe: 514 }] });
   });
   it("una cuenta cerrada no acepta nada, y la siguiente empieza limpia", async () => {
     const m = await pareja();
@@ -403,5 +404,127 @@ describe("pagar y cerrar", () => {
   it("el mesero ve lo que toca a cada quien", async () => {
     const m = await pareja();
     expect((await mesero("consultar_cuenta", m.cuenta)).r).toMatchObject({ total: 444, saldo: 444, comensales: [{ nombre: "Ana", neto: 389 }, { nombre: "Beto", neto: 55 }] });
+  });
+});
+
+describe("la pantalla del mesero", () => {
+  const jefe = <T = Record<string, unknown>>(funcion: string, ...args: unknown[]) => llamar<T>("authenticated", ENCARGADO, funcion, ...args);
+  type Vista = {
+    yo: { nombre: string; encargado: boolean }; equipo: { id: string; mesas: number[] }[];
+    mesas: { id: number; mia: boolean; asignada: boolean; cuenta: null | { id: string; saldo: number; comensales: { id: string; nombre: string; debe: number }[]; pedidos: { id: string; estado: string; comensal: string | null }[]; cobros: { id: string; importe: number }[] } }[];
+    avisos: { id: number; mesa_id: number; tipo: string; estado: string; quien: string | null; atiende: string | null; atiendo_yo: boolean; importe: number | null }[];
+  };
+  const vista = async () => (await mesero<Vista>("mesero_estado")).r!;
+  const laMesa = async (id: number) => (await vista()).mesas.find((m) => m.id === id)!;
+  async function conAna() {
+    const m = await mesa();
+    const ana = await sentar(m.codigo, "Ana");
+    await pedir(m.codigo, ana, [["t-bone-rebanado", 1]]);
+    return { ...m, ana };
+  }
+  const agregar = (cuenta: string, extra: object = {}) => mesero<{ folio: number; repetido: boolean }>("mesero_pedir", cuenta, {
+    clave_cliente: crypto.randomUUID(), total_visto: 55, partidas: [{ platillo_id: ids["jugo-de-naranja"], cantidad: 1 }], ...extra });
+
+  it.each([["alguien ajeno", AJENO], ["cocina", COCINA], ["un mesero dado de baja", INACTIVO]])("%s no la ve ni la usa", async (_, quien) => {
+    const m = await conAna();
+    const como = (f: string, ...a: unknown[]) => llamar("authenticated", quien, f, ...a);
+    for (const { error } of [
+      await como("mesero_estado"), await como("mesero_pedir", m.cuenta, {}), await como("cambiar_mesa", m.cuenta, 1),
+      await como("entregar_pedido", crypto.randomUUID()), await como("anular_cobro", crypto.randomUUID()), await como("asignar_mesa", MESERO, m.id, true),
+    ]) expect(error).toMatch(/sin_permiso|solo_encargado/);
+    for (const rol of ["anon", "service_role"]) expect((await llamar(rol, "", "mesero_estado")).error).toMatch(/permission denied/);
+  });
+  it("muestra mesas, cuentas y avisos, y quién va en camino", async () => {
+    const m = await conAna();
+    await web("mesa_avisar", m.codigo, "ayuda", "cubiertos", m.ana);
+    await pedirCuenta(m.codigo, m.ana, "todo");
+    expect(await laMesa(m.id)).toMatchObject({ mia: false, asignada: false, cuenta: { saldo: 389, comensales: [{ nombre: "Ana", debe: 389 }], pedidos: [{ estado: "recibido" }] } });
+    const mios = async () => (await vista()).avisos.filter((a) => a.mesa_id === m.id);
+    expect(await mios()).toMatchObject([{ tipo: "ayuda", quien: "Ana", atiende: null }, { tipo: "cobro", importe: 389 }]);
+    await mesero("atender_solicitud", (await mios())[0]!.id, "en_camino");
+    expect((await mios())[0]).toMatchObject({ estado: "en_camino", atiende: "M", atiendo_yo: true });
+    expect((await vista()).equipo).toEqual([]);
+  });
+  it("solo el encargado asigna mesas y anula cobros", async () => {
+    const m = await conAna();
+    expect((await mesero("asignar_mesa", MESERO, m.id, true)).error).toBe("solo_encargado");
+    expect((await jefe("asignar_mesa", COCINA, m.id, true)).error).toBe("datos_invalidos");
+    await jefe("asignar_mesa", MESERO, m.id, true);
+    expect((await jefe("asignar_mesa", MESERO, m.id, true)).error).toBeUndefined();
+    expect(await laMesa(m.id)).toMatchObject({ mia: true, asignada: true });
+    expect((await jefe<Vista>("mesero_estado")).r!.equipo.find((p) => p.id === MESERO)!.mesas).toEqual([m.id]);
+    await jefe("asignar_mesa", MESERO, m.id, false);
+    expect(await laMesa(m.id)).toMatchObject({ mia: false });
+
+    await cobrar(m.cuenta, 389);
+    const cobro = (await laMesa(m.id)).cuenta!.cobros[0]!;
+    expect((await mesero("anular_cobro", cobro.id)).error).toBe("solo_encargado");
+    expect((await jefe("anular_cobro", cobro.id)).r).toEqual({ repetido: false });
+    expect((await jefe("anular_cobro", cobro.id)).r).toEqual({ repetido: true });
+    expect((await laMesa(m.id)).cuenta).toMatchObject({ saldo: 389, cobros: [], comensales: [{ debe: 389 }] });
+    expect((await uno(`select count(*)::int n from cuenta_cobros where cuenta_id = '${m.cuenta}'`)).n).toBe(1);
+  });
+  it("agrega platillos para alguien o para toda la mesa, sin duplicar al reintentar", async () => {
+    const m = await conAna();
+    const ana = (await laMesa(m.id)).cuenta!.comensales[0]!.id;
+    const clave = crypto.randomUUID();
+    const primero = (await agregar(m.cuenta, { comensal_id: ana, clave_cliente: clave })).r!;
+    expect((await agregar(m.cuenta, { comensal_id: ana, clave_cliente: clave })).r).toEqual({ folio: primero.folio, repetido: true });
+    await agregar(m.cuenta);
+    expect((await laMesa(m.id)).cuenta).toMatchObject({ saldo: 499, comensales: [{ debe: 499 }], pedidos: [{}, { comensal: ana }, { comensal: null }] });
+    const otra = await conAna();
+    expect((await agregar(otra.cuenta, { comensal_id: ana })).error).toBe("datos_invalidos");
+    expect((await agregar(otra.cuenta, { clave_cliente: clave })).error).toBe("datos_invalidos");
+    expect((await agregar(m.cuenta, { total_visto: 1 })).error).toBe("precio_cambio");
+  });
+  it("marca lo servido, pero no revive un pedido cancelado", async () => {
+    const m = await conAna();
+    const { id } = (await laMesa(m.id)).cuenta!.pedidos[0]!;
+    await mesero("entregar_pedido", id);
+    expect((await estado(m.codigo, m.ana)).pedidos[0]!.estado).toBe("entregado");
+    await db.exec(`update pedidos set estado = 'cancelado' where id = '${id}'`);
+    expect((await mesero("entregar_pedido", id)).r).toEqual({ repetido: true });
+  });
+  it("al cambiar de mesa, los celulares siguen en su cuenta y el código viejo no abre nada a nadie más", async () => {
+    const [m, nueva, ocupada] = [await conAna(), await mesa({ abierta: false }), await mesa()];
+    await web("mesa_avisar", m.codigo, "ayuda", "cubiertos", m.ana);
+    await web("mesa_avisar", nueva.codigo, "ayuda", "cubiertos");
+    expect((await mesero("cambiar_mesa", m.cuenta, ocupada.id)).error).toBe("mesa_ocupada");
+    expect((await mesero("cambiar_mesa", m.cuenta, nueva.id)).r).toEqual({ repetida: false });
+    const { numero: n } = await uno(`select numero from mesas where id = ${nueva.id}`);
+    expect(await estado(m.codigo, m.ana)).toMatchObject({ fase: "abierta", mesa: n, saldo: 389, avisos: [{ motivo: "cubiertos" }] });
+    expect((await pedir(m.codigo, m.ana, [["camotes-asados", 1]])).error).toBeUndefined();
+    expect((await uno(`select count(*)::int c from pedidos where cuenta_id = '${m.cuenta}' and mesa_id = ${nueva.id}`)).c).toBe(2);
+    expect(await estado(m.codigo)).toMatchObject({ fase: "por_abrir" });
+    expect((await estado(m.codigo, crypto.randomUUID())).fase).toBe("por_abrir");
+    // La mesa vieja se puede volver a usar sin mezclarse.
+    await mesero("abrir_mesa", m.id);
+    const beto = await sentar(m.codigo, "Beto");
+    expect(await estado(m.codigo, beto)).toMatchObject({ total: 0, comensales: [{ nombre: "Beto" }] });
+    expect(await estado(m.codigo, m.ana)).toMatchObject({ total: 474 });
+    await cobrar(m.cuenta, 474);
+    await mesero("cerrar_cuenta", m.cuenta);
+    expect((await estado(m.codigo, m.ana)).fase).toBe("cerrada");
+  });
+  it("si ya pagaron todo y piden otra cosa, cada quien debe solo lo nuevo", async () => {
+    const m = await conAna();
+    const beto = await sentar(m.codigo, "Beto");
+    await pedir(m.codigo, beto, [["jugo-de-naranja", 1]]);
+    await pedirCuenta(m.codigo, m.ana, "todo");
+    await cobrar(m.cuenta, 444, { solicitud_id: (await uno(`select id from solicitudes where cuenta_id = '${m.cuenta}'`)).id });
+    await pedir(m.codigo, beto, [["camotes-asados", 1]]);
+    await pedir(m.codigo, m.ana, [["jugo-de-naranja", 1]]);
+    expect(await estado(m.codigo, beto)).toMatchObject({ total: 584, cobrado: 444, saldo: 140, mio: 85, repartir: 140 });
+    expect(await estado(m.codigo, m.ana)).toMatchObject({ mio: 55 });
+    expect((await pedirCuenta(m.codigo, beto, "iguales", 2)).r!.importe).toBe(70);
+  });
+  it("cobrar a una persona descuenta lo suyo, no lo de los demás", async () => {
+    const m = await conAna();
+    const beto = await sentar(m.codigo, "Beto");
+    await pedir(m.codigo, beto, [["jugo-de-naranja", 1]]);
+    const ana = (await laMesa(m.id)).cuenta!.comensales[0]!.id;
+    await cobrar(m.cuenta, 389, { comensal_id: ana });
+    expect((await laMesa(m.id)).cuenta!.comensales).toMatchObject([{ debe: 0 }, { debe: 55 }]);
+    expect((await cobrar(m.cuenta, 5, { comensal_id: crypto.randomUUID() })).error).toBe("datos_invalidos");
   });
 });

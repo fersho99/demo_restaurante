@@ -1,4 +1,4 @@
-// Hace de mesero en el demo local mientras no exista su pantalla. Solo habla con la base de esta computadora.
+// Hace de mesero en el demo local sin abrir su pantalla (/mesero). Solo habla con la base de esta computadora.
 //   npm run mesa -- direccion 5    abrir 5    voy 5    atender 5    cobrar 5    cerrar 5
 const [accion, numero] = process.argv.slice(2);
 const mesa = `(select id from public.mesas where numero = ${Number(numero)})`;
