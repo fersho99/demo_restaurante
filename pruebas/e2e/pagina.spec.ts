@@ -58,3 +58,27 @@ test("datos para buscadores, demo sin indexar y rutas protegidas", async ({ page
   expect((await request.post("/api/revalidar")).status()).toBe(401);
   expect(await page.content()).not.toContain("local-secreta");
 });
+
+test("el logo lleva al inicio desde cualquier lugar", async ({ page }) => {
+  const logo = page.getByRole("banner").getByRole("link", { name: "Siete Sahuaros" });
+  await page.goto("/#visita");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+  await logo.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(page).toHaveURL(/3100\/$/);
+  await page.goto("/aviso-de-privacidad");
+  await logo.click();
+  await expect(page).toHaveURL(/3100\/$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Siete Sahuaros" })).toBeInViewport();
+  await page.getByRole("contentinfo").getByRole("link", { name: "Siete Sahuaros" }).click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+});
+
+test("el pie da contacto y cabe en pantalla", async ({ page }) => {
+  await page.goto("/pedido");
+  const pie = page.getByRole("contentinfo");
+  await expect(pie.getByRole("link", { name: "662 000 0000" })).toHaveAttribute("href", "tel:+526620000000");
+  await expect(pie.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /wa\.me/);
+  const nombre = (await pie.getByRole("link", { name: "Siete Sahuaros" }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right - innerWidth; }));
+  expect(nombre).toBeLessThan(-15);
+});

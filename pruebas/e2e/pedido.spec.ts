@@ -31,7 +31,7 @@ test("pedido para recoger, de la carta al tablero", async ({ page }, info) => {
 
   await expect(page).toHaveURL(/\/pedido\/[0-9a-f-]{36}$/);
   await expect(page.getByText("El restaurante ya lo recibió.")).toBeVisible();
-  const wa = decodeURIComponent((await page.getByRole("link", { name: /WhatsApp/ }).getAttribute("href"))!);
+  const wa = decodeURIComponent((await page.getByRole("link", { name: "Enviar también por WhatsApp" }).getAttribute("href"))!);
   expect(wa).toContain("2 x T-bone rebanado: $778");
   expect(wa).toContain("Nota: Bien dorados");
   await expect(page.getByRole("button", { name: /^Mi pedido/ })).toContainText("0");
