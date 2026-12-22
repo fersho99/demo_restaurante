@@ -1,7 +1,10 @@
 "use client";
 
+import { useAnimationControls } from "motion/react";
+import * as m from "motion/react-m";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { pesos } from "@/lib/formato";
 import { Boton } from "@/ui/boton";
 import { Cantidad } from "@/ui/cantidad";
@@ -9,10 +12,19 @@ import { MAXIMO } from "./carrito";
 import { type Linea, usePedido } from "./proveedor";
 
 export function BotonPedido() {
-  const { piezas, abrir } = usePedido();
+  const { piezas, abrir, aviso } = usePedido();
+  const contador = useAnimationControls();
+  const previas = useRef(piezas);
+
+  // Solo late cuando el visitante agrega; al recuperar un pedido guardado no hay aviso.
+  useEffect(() => {
+    if (aviso && piezas > previas.current) void contador.start({ scale: [1, 1.4, 1], transition: { duration: 0.35 } });
+    previas.current = piezas;
+  }, [piezas, aviso, contador]);
+
   return (
     <button type="button" onClick={abrir} className="min-h-11 rounded-[9px] bg-white px-3 font-semibold whitespace-nowrap text-oscuro min-[360px]:px-4">
-      Mi pedido <span className="tabular-nums">{piezas}</span>
+      Mi pedido <m.span animate={contador} className="inline-block tabular-nums">{piezas}</m.span>
     </button>
   );
 }

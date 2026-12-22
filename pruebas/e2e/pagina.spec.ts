@@ -14,10 +14,6 @@ test("se acomoda en todos los tamaños", async ({ page }, info) => {
       const h1 = rango.getBoundingClientRect();
       if (h1.right > innerWidth - 6) f.push(`título cortado ${Math.round(h1.right - innerWidth)}`);
       if (h1.top < 58) f.push(`título bajo la barra ${Math.round(h1.top)}`);
-      document.querySelectorAll("[data-plato]").forEach((e, i) => {
-        const r = e.getBoundingClientRect();
-        if (r.top < 62 || r.bottom > innerHeight || r.right > innerWidth) f.push(`plato ${i} fuera: ${Math.round(r.top)} ${Math.round(r.bottom)}`);
-      });
       document.querySelectorAll("button, nav a").forEach((e) => {
         const r = e.getBoundingClientRect();
         if (r.width && r.height < 44) f.push(`${e.textContent}: mide ${r.height}`);
@@ -28,22 +24,50 @@ test("se acomoda en todos los tamaños", async ({ page }, info) => {
   }
 });
 
-test("al bajar recorre la mesa y se puede agregar desde ahí", async ({ page }) => {
+test("la especialidad se agrega y el contador la suma", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("[data-foto][data-activa]")).toBeAttached();
-  await page.evaluate(() => scrollTo(0, (document.querySelector<HTMLElement>("#inicio")!.offsetHeight - innerHeight) * ((0.1 + 1.25) / 6)));
-  const plato = page.locator('[data-plato="0"]');
-  await expect(plato).toBeVisible();
-  await expect(plato).toHaveCSS("opacity", "1");
-  await plato.getByRole("button", { name: /Agregar/ }).click();
-  await expect(plato.getByText("1", { exact: true })).toBeVisible();
+  await page.locator("#especialidad").getByRole("button", { name: "Agregar Costilla con hueso largo" }).click();
+  await expect(page.locator("#especialidad").getByText("1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Mi pedido/ })).toContainText("1");
 });
 
-test("con movimiento reducido la portada queda fija", async ({ browser }) => {
-  const page = await (await browser.newContext({ reducedMotion: "reduce" })).newPage();
+test("las pestañas se quedan a la vista y marcan la categoría", async ({ page }) => {
   await page.goto("/");
-  await page.waitForTimeout(1200);
-  expect(await page.evaluate(() => [document.querySelector<HTMLElement>("#inicio")!.offsetHeight === innerHeight, !document.querySelector("[data-activa]")])).toEqual([true, true]);
+  const barra = page.getByRole("navigation", { name: "Categorías" });
+  for (const nombre of ["Bebidas", "Para acompañar", "Del asador"]) {
+    await barra.getByRole("link", { name: nombre }).click();
+    await expect(barra.locator("[aria-current]")).toHaveText(nombre);
+    await expect(page.getByRole("heading", { level: 3, name: nombre })).toBeInViewport();
+    const [b, h] = await Promise.all([barra.boundingBox(), page.getByRole("heading", { level: 3, name: nombre }).boundingBox()]);
+    expect(b!.y).toBeGreaterThan(50);
+    expect(b!.y).toBeLessThan(90);
+    expect(h!.y).toBeGreaterThanOrEqual(b!.y + b!.height);
+  }
+});
+
+test("la foto de un acompañamiento aparece al pasar el cursor", async ({ page }, info) => {
+  test.skip(info.project.name !== "escritorio", "en celular no hay cursor: se ve en miniatura");
+  await page.goto("/");
+  const fila = page.locator("#para-acompanar li").first();
+  const vista = fila.locator("[aria-hidden].absolute");
+  await fila.scrollIntoViewIfNeeded();
+  await expect(vista).toHaveCSS("opacity", "0");
+  await fila.getByRole("heading").hover();
+  await expect(vista).toHaveCSS("opacity", "1");
+  await expect(page.locator("#para-acompanar li").filter({ hasText: "Cebolla curtida" })).toContainText("Agotado");
+});
+
+test("con movimiento reducido o sin JavaScript se lee todo", async ({ browser }) => {
+  for (const opciones of [{ reducedMotion: "reduce" }, { javaScriptEnabled: false }] as const) {
+    const contexto = await browser.newContext(opciones);
+    const page = await contexto.newPage();
+    await page.goto("/");
+    const platillo = page.locator("#bebidas li").last();
+    await platillo.scrollIntoViewIfNeeded();
+    await expect(platillo).toHaveCSS("opacity", "1");
+    await expect(platillo).toHaveCSS("transform", "none");
+    await contexto.close();
+  }
 });
 
 test("datos para buscadores, demo sin indexar y rutas protegidas", async ({ page, request }) => {

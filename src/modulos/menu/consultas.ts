@@ -5,7 +5,7 @@ import { clientePublico } from "@/lib/supabase";
 import type { EstadoPlatillo, Platillo } from "./tipos";
 
 const COLUMNAS =
-  "id,categoria_nombre,slug,nombre,descripcion,imagen_url,imagen_alt,disponible,precio_regular,precio,destacado,destacado_orden,foco_x,foco_y,foco_ancho";
+  "id,categoria_nombre,slug,nombre,descripcion,imagen_url,imagen_alt,disponible,precio_regular,precio,destacado,destacado_orden";
 
 export const obtenerMenu = cache(async (): Promise<Platillo[]> => {
   const { data, error } = await clientePublico().from("menu_publico").select(COLUMNAS).order("categoria_orden").order("orden");

@@ -1,37 +1,40 @@
 import Image from "next/image";
 import type { Platillo } from "@/modulos/menu/tipos";
+import { Elemento, Grupo } from "@/ui/movimiento";
 import { AgregarPromocion } from "./agregar-promocion";
 import type { Promocion } from "./consultas";
 
-/** La de hoy llena la pantalla, con su foto o la del platillo; las demás se leen debajo. */
+/** Todas sobre una misma foto: la primera que tenga imagen propia o, si ninguna tiene, la del platillo de hoy. */
 export function Promociones({ promociones, platillos }: { promociones: Promocion[]; platillos: Platillo[] }) {
-  const principal = promociones[0];
-  if (!principal) return null;
-  const suPlatillo = platillos.find((p) => p.id === principal.platillo_id);
-  const foto = principal.imagen_url
-    ? { src: principal.imagen_url, alt: principal.imagen_alt }
-    : suPlatillo?.imagen_url && { src: suPlatillo.imagen_url, alt: suPlatillo.imagen_alt || suPlatillo.nombre };
+  if (!promociones.length) return null;
+  const platilloDe = (promo?: Promocion) => platillos.find((p) => p.id === promo?.platillo_id);
+  const conFoto = promociones.find((p) => p.imagen_url);
+  const suplente = platilloDe(promociones[0]);
+  const foto = conFoto?.imagen_url
+    ? { src: conFoto.imagen_url, alt: conFoto.imagen_alt }
+    : suplente?.imagen_url && { src: suplente.imagen_url, alt: suplente.imagen_alt || suplente.nombre };
   return (
-    <section id="promociones" aria-label="Promociones" className="relative grid min-h-[88svh] items-end overflow-hidden bg-oscuro text-white">
+    <section id="promociones" aria-labelledby="titulo-promociones" className="relative overflow-hidden bg-stone-950 text-white">
       {foto && (
         <div className="llama absolute inset-x-0 -inset-y-[8%]">
-          <Image src={foto.src} alt={foto.alt} fill quality={55} sizes="(max-width: 767px) 160vw, 100vw" className="object-cover object-[76%_50%]" />
+          <Image src={foto.src} alt={foto.alt} fill quality={55} sizes="(max-width: 767px) 200vw, 100vw" className="object-cover object-[76%_50%]" />
         </div>
       )}
-      <div className="absolute inset-0 bg-linear-to-t from-oscuro/95 from-10% via-oscuro/60 via-45% to-transparent to-75%" />
-      <div className="relative grid gap-9 px-5 pb-10 md:px-10 lg:pb-16">
-        {promociones.map((promo, i) => {
-          const platillo = platillos.find((p) => p.id === promo.platillo_id);
-          return (
-            <div key={promo.id} className={i ? "flex flex-wrap items-center justify-between gap-x-8 gap-y-3 lg:justify-start" : ""}>
-              <div>
-                <h2 className={i ? "font-titulo text-2xl" : "font-titulo text-[clamp(2.5rem,7vw,6.5rem)] leading-none"}>{promo.titulo}</h2>
-                <p className={i ? "" : "mt-3.5 mb-5 text-lg"}>{promo.descripcion}</p>
-              </div>
-              {platillo && <AgregarPromocion platillo={platillo} conPrecio={!i} />}
-            </div>
-          );
-        })}
+      <div className="absolute inset-0 bg-linear-to-r from-stone-950/90 via-stone-950/75 to-stone-950/50" />
+      <div className="relative mx-auto max-w-[1440px] px-5 py-20 md:px-10 lg:py-36">
+        <h2 id="titulo-promociones" className="titulo-2">Promociones</h2>
+        <Grupo className="mt-8 grid gap-5 md:grid-cols-2 lg:mt-12 lg:gap-8">
+          {promociones.map((promo) => {
+            const platillo = platilloDe(promo);
+            return (
+              <Elemento key={promo.id} className="flex flex-col rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-md lg:p-10">
+                <h3 className="font-titulo text-[clamp(2rem,4vw,3.5rem)] leading-[1.05]">{promo.titulo}</h3>
+                <p className="mt-3 text-lg">{promo.descripcion}</p>
+                {platillo && <AgregarPromocion platillo={platillo} />}
+              </Elemento>
+            );
+          })}
+        </Grupo>
       </div>
     </section>
   );

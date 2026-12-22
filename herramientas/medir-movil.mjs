@@ -46,7 +46,7 @@ for (let i = 0; i < 2; i++) {
 for (const freno of [1, 4]) {
   const { contexto, pagina, cdp } = await abrir(false);
   await pagina.goto(url);
-  await pagina.waitForSelector("[data-foto][data-activa]", { state: "attached" });
+  await pagina.waitForLoadState("networkidle");
   await pagina.waitForTimeout(1500);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: freno });
   const r = await pagina.evaluate(() => new Promise((listo) => {

@@ -58,7 +58,7 @@ test("la promoción de hoy va primero y la de otro día no se puede agregar", as
   await revalidar(request);
   await page.goto("/");
   const promos = page.locator("#promociones");
-  await expect(promos.getByRole("heading").first()).toHaveText(/^Taco/);
+  await expect(promos.getByRole("heading", { level: 3 }).first()).toHaveText(/^Taco/);
   await expect(promos.getByRole("button", { name: /^Agregar/ })).toHaveCount(1);
   await promos.scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
@@ -73,7 +73,7 @@ test("versión Básica: menú y WhatsApp, sin fotos ni pedidos", async ({ page, 
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Pedir T-bone rebanado por WhatsApp" })).toHaveAttribute("href", /wa\.me/);
   await expect(page.getByRole("button", { name: /Mi pedido/ })).toHaveCount(0);
-  await expect(page.locator("#promociones, [data-foto], main img")).toHaveCount(0);
+  await expect(page.locator("#promociones, #especialidad, main img")).toHaveCount(0);
   expect((await request.get("/pedido")).status()).toBe(404);
   await page.screenshot({ path: "test-results/basico.png" });
 });

@@ -1,6 +1,7 @@
 import { capacidades } from "@/config/versiones";
 import { obtenerMenu } from "@/modulos/menu/consultas";
 import { Carta } from "@/modulos/menu/carta";
+import { Especialidad } from "@/modulos/menu/especialidad";
 import { Portada } from "@/modulos/portada/portada";
 import { obtenerPromociones } from "@/modulos/promociones/consultas";
 import { Promociones } from "@/modulos/promociones/promociones";
@@ -25,13 +26,14 @@ export default async function Inicio() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: datosEstructurados(n, horarios, menu) }} />
       {portada ? (
-        <Portada negocio={n} foto={portada} platillos={menu} horarios={horarios} />
+        <Portada negocio={n} foto={portada} horarios={horarios} />
       ) : (
         <div className="bg-oscuro px-5 pt-28 pb-12 text-white md:px-10">
           <h1 className="font-titulo text-[clamp(3rem,10vw,7rem)] leading-[.95]">{n.nombre}</h1>
           <p className="mt-4 text-lg">{n.descripcion}</p>
         </div>
       )}
+      {portada && <Especialidad platillos={menu} />}
       <Carta platillos={menu} conFotos={c.fotos} conPedidos={c.pedidos} whatsapp={n.whatsapp} />
       <Promociones promociones={promociones} platillos={menu} />
       <Visita negocio={n} horarios={horarios} conFoto={c.fotos} />

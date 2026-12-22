@@ -12,7 +12,7 @@ Marca ficticia del demo: Siete Sahuaros, asador en Hermosillo.
 
 | Ruta | Qué hace | Acción principal | Básico | Avanzado |
 |---|---|---|---|---|
-| `/` | Portada con recorrido, menú, promociones, ubicación y horario | Agregar (en Básico, pedir por WhatsApp) | Sí, sin fotos, recorrido ni promociones | Sí |
+| `/` | Portada, especialidad de la casa, menú, promociones, ubicación y horario | Agregar (en Básico, pedir por WhatsApp) | Sí, sin fotos, especialidad ni promociones | Sí |
 | `/pedido` | Forma de entrega, datos, notas y aviso de privacidad | Enviar pedido | No | Sí |
 | `/pedido/[token]` | Confirmación con folio, estado y resumen | Enviar por WhatsApp | No | Sí |
 | `/aviso-de-privacidad` | Texto del aviso | Ninguna | Sí | Sí |
@@ -98,7 +98,7 @@ supabase.from("pedidos").update({ estado: "en_cocina" }).eq("id", id);
 
 **Agotado y oculto son distintos:** `disponible = false` lo muestra como agotado. `activo = false` lo quita del menú.
 
-**Destacados (cambió el 22 de diciembre):** ya no existen las columnas `hero_*`. Para marcar `destacado = true` deben tener valor `foco_x`, `foco_y` y `foco_ancho`: el centro y el ancho del platillo dentro de la foto de portada, de 0 a 1. Si falta uno, la base responde con el error `destacado_completo`. En el tablero basta con que el encargado toque el platillo sobre la foto. La portada hace el recorrido con dos o más destacados disponibles.
+**Destacados (cambió el 22 de diciembre):** ya no existen las columnas `hero_*`. Para marcar `destacado = true` deben tener valor `foco_x`, `foco_y` y `foco_ancho`: el centro y el ancho del platillo dentro de la foto de portada, de 0 a 1. Si falta uno, la base responde con el error `destacado_completo`. En el tablero basta con que el encargado toque el platillo sobre la foto. El primer destacado disponible es la "Especialidad de la casa". Desde el rediseño del 22 de diciembre la portada ya no recorre la foto, así que `foco_*` no se usa en la página, pero la base todavía lo exige.
 
 **Portada y lugar:** `negocio` tiene `portada_url`, `portada_alt`, `lugar_url`, `lugar_alt` y `lugar_titulo`, editables por el encargado. `color_oscuro` y `color_acento` solo los cambia Onvexa.
 
@@ -147,14 +147,13 @@ Después de aprobarlo, el esquema solo crece: se agregan columnas o tablas, no s
 
 ## Portada
 
-Una sola fotografía de la mesa llena la pantalla. Al bajar, la cámara se acerca a cada platillo destacado y muestra su nombre, precio y botón.
+Una sola fotografía de la mesa llena la pantalla, fija. Debajo va un solo anuncio con la especialidad de la casa.
 
-- La primera foto es ligera y aparece sin esperar al código. La versión con más detalle y la animación se cargan después.
-- En celular el recorrido mide cerca de tres pantallas; en escritorio, cinco.
-- Con movimiento reducido, o con menos de dos destacados, queda la portada fija.
+El menú cambia de forma según el orden de las categorías: la primera muestra dos platillos en grande y el resto en tarjetas; las de en medio se leen como carta, con la foto al pasar el cursor (en celular, en miniatura); la última va compacta.
+
 - El nombre del restaurante ajusta su tamaño para llenar el ancho.
 - El texto de los botones se elige solo, claro u oscuro, según el color del restaurante.
-- La promoción de hoy va primero, con su foto o la del platillo. Las de otros días se anuncian, pero no se pueden agregar.
+- Las promociones comparten la primera foto que tengan. La de hoy va primero. Las de otros días se anuncian, pero no se pueden agregar.
 
 ### Reglas de diseño para todas las pantallas
 

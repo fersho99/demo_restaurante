@@ -1,4 +1,4 @@
-const Signo = ({ mas = false }) => (
+export const Signo = ({ mas = false }) => (
   <svg viewBox="0 0 18 18" aria-hidden className="size-4.5 stroke-current stroke-[2.4] [stroke-linecap:round]">
     <path d={mas ? "M3 9h12M9 3v12" : "M3 9h12"} />
   </svg>

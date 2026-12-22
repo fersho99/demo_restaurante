@@ -7,16 +7,20 @@
   --color-acento-fuerte: color-mix(in srgb, var(--acento) 78%, white);
   --color-sobre-acento: var(--sobre-acento);
   --color-acento-en-oscuro: color-mix(in srgb, var(--acento) 80%, white);
+  --color-papel: #faf8f5;
+  --color-cobre: #9a3412;
   --color-suave: #62564e;
   --color-niebla: #f1eeec;
   --color-error: #a3200d;
+  --shadow-suave: 0 1px 2px rgb(28 25 23 / .04), 0 14px 40px -12px rgb(28 25 23 / .12);
+  --shadow-profunda: 0 4px 10px rgb(28 25 23 / .08), 0 32px 60px -20px rgb(28 25 23 / .38);
   --font-titulo: var(--fuente-titulo), Georgia, serif;
   --font-sans: var(--fuente-texto), system-ui, sans-serif;
 }
 
 @layer base {
   html { scroll-padding-top: 84px; -webkit-tap-highlight-color: transparent; }
-  body { font-size: 1.0625rem; line-height: 1.5; color: var(--oscuro); background: #fff; }
+  body { font-size: 1.0625rem; line-height: 1.5; color: var(--oscuro); background: var(--color-papel); }
   h1, h2, h3 { text-wrap: balance; }
   button, summary, label { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
