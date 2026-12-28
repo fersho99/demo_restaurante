@@ -7,6 +7,9 @@ export const pesos = (n: number) => (Number.isInteger(n) ? entero : centavos).fo
 export const importe = (precio: number, cantidad: number) => (Math.round(precio * 100) * cantidad) / 100;
 export const sumar = (montos: number[]) => montos.reduce((t, m) => t + Math.round(m * 100), 0) / 100;
 
+/** Lo que alguien escribe como cantidad: "$1,250.50". */
+export const aNumero = (t: string) => Number(t.replace(/[$,\s]/g, "")) || 0;
+
 export const ancla = (texto: string) =>
   texto.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 

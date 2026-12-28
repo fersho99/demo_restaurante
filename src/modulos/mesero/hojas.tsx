@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { importe as multiplicar, pesos, sumar } from "@/lib/formato";
+import { aNumero, importe as multiplicar, pesos, sumar } from "@/lib/formato";
 import type { EstadoPlatillo, Platillo } from "@/modulos/menu/tipos";
 import type { FormaPago } from "@/modulos/mesa/datos";
 import { nuevaClave } from "@/modulos/pedido/carrito";
@@ -17,7 +17,6 @@ type Comun = { abierta: boolean; onCerrar: () => void };
 type DeMesa = Comun & { mesa: number; mesero: Mesero; cuenta: CuentaMesa };
 
 const OPCION = "flex min-h-14 items-center justify-between gap-4 rounded-xl bg-niebla px-5 py-2 text-lg font-semibold transition-colors duration-150 has-checked:bg-oscuro has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-oscuro has-disabled:opacity-50";
-const aNumero = (t: string) => Number(t.replace(/[$,\s]/g, "")) || 0;
 
 /** Desde un aviso ya viene qué y con qué; si no, el mesero lo elige. */
 export function HojaCobrar({ abierta, onCerrar, mesa, mesero, cuenta: c, aviso, onCobrado }: DeMesa & { aviso?: Aviso; onCobrado: () => void }) {

@@ -211,11 +211,11 @@ Después de aprobarlo, el esquema solo crece: se agregan columnas o tablas, no s
 
 Migración `20261223000000_reservaciones.sql`. La web llama a `crear_reservacion` desde el servidor; nadie más puede insertar.
 
-- **Para el tablero:** leer `reservaciones` ordenadas por `fecha, hora`, escuchar `INSERT` y `UPDATE` por tiempo real y cambiar solo `estado` (`pendiente`, `confirmada`, `cumplida`, `cancelada`). Todas entran como `pendiente`.
-- `personas = 8` significa "8 o más": hay que preguntar cuántos son.
+- **Para el tablero:** leer `reservaciones` ordenadas por `fecha, hora`, escuchar `INSERT` y `UPDATE` por tiempo real y cambiar el estado solo con las funciones de recepción (`recepcion_mover`, `recepcion_llego`); ya no se edita directo. Estados: `pendiente`, `confirmada`, `cumplida`, `no_vino`, `cancelada`. Todas entran como `pendiente`.
+- `personas` es la cantidad exacta: de 1 a 20 en la página y hasta 100 desde recepción (antes, 8 significaba "8 o más").
 - El encargado puede editar en `negocio`: `acepta_reservaciones` (en falso se oculta la sección), `zonas_reserva` (de una a cuatro) y `reserva_texto`.
 - Se puede reservar desde hoy hasta 90 días, dentro del horario. La página ofrece cada media hora, hasta una hora antes de cerrar.
-- No controla cupo: el restaurante decide si confirma.
+- Desde la migración `20261229000000`, `negocio.cupo_por_hora` limita cuántas personas llegan por hora. El restaurante sigue confirmando cada una.
 - **Anticipo** (migración `20261225000000_anticipo_reservaciones.sql`): con `negocio.anticipo_por_persona` mayor a cero, la reservación solo se guarda si el pago simulado pasa. El encargado edita ese monto y `anticipo_texto` (condiciones); solo funciona con `es_demo`.
 - **Para el tablero:** mostrar `reservaciones.anticipo` y `pago` para descontarlo de la cuenta. El personal no puede cambiarlos.
 - Errores: `reservas_pausadas`, `aviso_no_aceptado`, `zona_invalida`, `fecha_invalida`, `cerrado`, `demasiadas_reservas`, `datos_invalidos`, `anticipo_requerido` (el detalle trae el total).

@@ -5,15 +5,15 @@ import { limpiarLinea } from "@/lib/texto";
 import { hora12 } from "@/modulos/sucursal/horario";
 import { fechaLarga } from "./horas";
 
-/** 8 significa "8 o más". */
-export const PERSONAS = [2, 4, 6, 8] as const;
-export const textoPersonas = (n: number) => (n >= 8 ? "8 o más personas" : `${n} personas`);
+/** Un grupo más grande se arregla por teléfono. */
+export const MAXIMO_PERSONAS = 20;
+export const textoPersonas = (n: number) => (n === 1 ? "1 persona" : `${n} personas`);
 
 export const esquemaReserva = z.object({
   clave: z.uuid(),
   nombre: z.string().max(160).transform(limpiarLinea).pipe(z.string().regex(/\p{L}.*\p{L}/u, "Escribe tu nombre.").max(80, "Máximo 80 caracteres.")),
   telefono: z.string().max(30).transform(limpiarTelefono).pipe(z.string().regex(/^[2-9]\d{9}$/, "Escribe un teléfono de 10 dígitos.")),
-  personas: z.literal(PERSONAS, "Elige cuántas personas son."),
+  personas: z.number().int().min(1, "Elige cuántas personas son.").max(MAXIMO_PERSONAS),
   fecha: z.iso.date("Elige la fecha."),
   hora: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Elige la hora."),
   zona: z.string().min(1, "Elige una zona.").max(40),
@@ -22,7 +22,7 @@ export const esquemaReserva = z.object({
   pago: z.object({ anticipo: z.number().positive().max(1_000_000), respuesta: z.enum(["aprobado", "rechazado"]) }).optional(),
 });
 
-export type DatosReserva = Omit<z.input<typeof esquemaReserva>, "personas"> & { personas: number };
+export type DatosReserva = z.input<typeof esquemaReserva>;
 export type ReservaHecha = { folio: number; nombre: string; personas: number; fecha: string; hora: string; zona: string; anticipo: number };
 /** `anticipo` llega cuando los datos están bien y solo falta pagar ese total. */
 export type FalloReserva = { ok: false; mensaje: string; campos?: Record<string, string>; anticipo?: number };
@@ -37,6 +37,11 @@ const MENSAJES: Record<string, string> = {
   pago_rechazado: "La tarjeta fue rechazada. No se cobró ni se guardó tu reservación. Prueba con otra.",
   demasiadas_reservas: "Ya recibimos varias reservaciones tuyas. Espera unos minutos o llama al restaurante.",
 };
+/** `libres`: cuántas personas caben todavía a esa hora. */
+export function sinLugar(libres: number): FalloReserva {
+  const mensaje = libres > 0 ? `A esa hora solo ${libres === 1 ? "cabe 1 persona" : `caben ${libres} personas`} más. Elige otra.` : "Esa hora se acaba de llenar. Elige otra.";
+  return { ok: false, mensaje, campos: { hora: mensaje } };
+}
 export const falloReserva = (codigo: string): FalloReserva => ({
   ok: false,
   mensaje: MENSAJES[codigo] ?? "No se pudo guardar tu reservación. Intenta de nuevo o llama al restaurante.",

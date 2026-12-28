@@ -7,6 +7,7 @@ import type { Negocio } from "@/modulos/sucursal/consultas";
 import { EstadoHorario } from "@/modulos/sucursal/estado-horario";
 import type { Horario } from "@/modulos/sucursal/horario";
 import { Boton } from "@/ui/boton";
+import { destacadosDe } from "./destacados";
 import type { Parada } from "./encuadre";
 import css from "./portada.module.css";
 import { Recorrido } from "./recorrido";
@@ -22,10 +23,7 @@ type Props = { negocio: Negocio; foto: string; platillos: Platillo[]; horarios: 
 
 /** Con dos o más platillos ubicados en la foto, la recorre. Si no, es una portada fija. */
 export function Portada({ negocio: n, foto, platillos, horarios, conReservas }: Props) {
-  const ubicados = platillos
-    .filter((p) => p.destacado && p.disponible && p.foco_x !== null && p.foco_y !== null && p.foco_ancho !== null)
-    .sort((a, b) => a.destacado_orden - b.destacado_orden);
-  const destacados = ubicados.length > 1 ? ubicados : [];
+  const destacados = destacadosDe(platillos);
   const paradas = destacados.map<Parada>((p, i) => ({ x: p.foco_x!, y: p.foco_y!, ancho: p.foco_ancho!, lado: i % 2 ? "izq" : "der" }));
   const inicial = versiones(foto, 55);
   const detalle = versiones(foto, 70);

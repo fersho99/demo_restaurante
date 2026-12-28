@@ -30,3 +30,6 @@ export async function crearBase() {
   for (const datos of ["seed.sql", "demo-menu-ampliado.sql", "demo-mesas.sql"]) await db.exec(await readFile(new URL(datos, raiz), "utf8"));
   return db;
 }
+
+/** Las ventas inventadas que se ven en el panel. Va después de dar de alta al personal, para usar sus nombres. */
+export const cargarVentas = async (db) => db.exec(await readFile(new URL("demo-ventas.sql", raiz), "utf8"));

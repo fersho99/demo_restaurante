@@ -53,7 +53,7 @@ const config: NextConfig = {
       ],
     },
     // La dirección lleva la llave del pedido de un cliente o el código de una mesa. Mesero y cocina son solo del personal.
-    ...["/pedido/:token", "/m/:codigo*", "/mesero/:ruta*", "/cocina/:ruta*"].map((source) => ({
+    ...["/pedido/:token", "/m/:codigo*", "/mesero/:ruta*", "/cocina/:ruta*", "/mostrador/:ruta*", "/panel/:ruta*"].map((source) => ({
       source,
       headers: [
         { key: "Referrer-Policy", value: "no-referrer" },

@@ -12,10 +12,12 @@ type Opciones<E> = {
   alSalir: (motivo?: string) => void;
   /** Permite tocar varias cosas seguidas: se mandan una por una. Sin esto, la segunda espera su turno. */
   enFila?: boolean;
+  /** Milisegundos entre consultas. */
+  cada?: number;
 };
 
 /** Consulta el estado cada pocos segundos y manda las acciones de una pantalla del personal. */
-export function usePantalla<E>({ zona, inicial, alSalir, enFila = false }: Opciones<E>) {
+export function usePantalla<E>({ zona, inicial, alSalir, enFila = false, cada = PAUSA }: Opciones<E>) {
   const [estado, setEstado] = useState(inicial);
   const [fallas, setFallas] = useState(0);
   const [falla, setFalla] = useState<Fallo>();
@@ -52,8 +54,8 @@ export function usePantalla<E>({ zona, inicial, alSalir, enFila = false }: Opcio
   useEffect(() => {
     let vivo = true;
     let reloj: ReturnType<typeof setTimeout>;
-    const seguir = () => void consultar().finally(() => { if (vivo) reloj = setTimeout(seguir, PAUSA); });
-    reloj = setTimeout(seguir, inicial ? PAUSA : 0);
+    const seguir = () => void consultar().finally(() => { if (vivo) reloj = setTimeout(seguir, cada); });
+    reloj = setTimeout(seguir, inicial ? cada : 0);
     const alVolver = () => document.visibilityState === "visible" && void consultar();
     document.addEventListener("visibilitychange", alVolver);
     return () => {
@@ -61,7 +63,7 @@ export function usePantalla<E>({ zona, inicial, alSalir, enFila = false }: Opcio
       clearTimeout(reloj);
       document.removeEventListener("visibilitychange", alVolver);
     };
-  }, [consultar, inicial]);
+  }, [consultar, inicial, cada]);
 
   /** `anticipar` pinta el cambio al tocar, sin esperar a la base. */
   const mandar = useCallback(async (tarea: () => Promise<Resultado<E>>, anticipar?: (e: E) => E): Promise<Resultado<E>> => {

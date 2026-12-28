@@ -1,5 +1,5 @@
 /** Las pantallas del personal. Cada una tiene su sesión, su dirección y su sonido. */
-export type Zona = "mesero" | "cocina";
+export type Zona = "mesero" | "cocina" | "mostrador" | "panel";
 
 export type Fallo = { ok: false; codigo: string; mensaje: string };
 export type Leido<E> = { ok: true; estado: E } | Fallo;

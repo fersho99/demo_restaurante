@@ -9,10 +9,10 @@ import { PagoSimulado, type Respuesta } from "@/modulos/pago/simulado";
 import { hora12, type Horario } from "@/modulos/sucursal/horario";
 import { Boton } from "@/ui/boton";
 import { enviarReserva } from "./acciones";
-import { type FalloReserva, mensajeReserva, PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
-import { fechaEn, fechaLarga, horasPara, sumarDias } from "./horas";
+import { type FalloReserva, mensajeReserva, MAXIMO_PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
+import { fechaEn, fechaLarga, type HoraConCupo, horasPara, libresEn, sumarDias } from "./horas";
 
-type Props = { negocio: string; whatsapp: string; zonas: string[]; zonaHoraria: string; horarios: Horario[]; conAnticipo: boolean; condiciones: string };
+type Props = { negocio: string; whatsapp: string; telefono: string; zonas: string[]; zonaHoraria: string; horarios: Horario[]; conAnticipo: boolean; condiciones: string };
 
 const CAMBIO = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.28, ease: [0.23, 1, 0.32, 1] } } as const;
 const sinCambios = () => () => {};
@@ -32,10 +32,13 @@ export function FormularioReserva(props: Props) {
   );
 }
 
-function Formulario({ zonas, zonaHoraria, horarios, conAnticipo, condiciones, onHecha }: Props & { onHecha: (r: ReservaHecha) => void }) {
+function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condiciones, onHecha }: Props & { onHecha: (r: ReservaHecha) => void }) {
   // La página es estática: "hoy" se sabe hasta que abre en el navegador.
   const hoy = useSyncExternalStore(sinCambios, () => fechaEn(zonaHoraria), () => "");
-  const [horas, setHoras] = useState<string[]>();
+  const [fecha, setFecha] = useState("");
+  const [personas, setPersonas] = useState(0);
+  const [cupo, setCupo] = useState<HoraConCupo[]>([]);
+  const horas = fecha ? horasPara(fecha, horarios, zonaHoraria) : undefined;
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<FalloReserva>();
   /** Con valor, la tarjeta muestra el pago en lugar de los datos. El total lo dice la base. */
@@ -58,6 +61,9 @@ function Formulario({ zonas, zonaHoraria, horarios, conAnticipo, condiciones, on
     tituloPago.current?.scrollIntoView({ block: "nearest" });
   }, [anticipo]);
 
+  /** Si falla, se ofrecen todas: la base vuelve a revisar antes de guardar. */
+  const leerCupo = () => fetch("/api/reservas", { cache: "no-store" }).then(async (r) => { if (r.ok) setCupo(await r.json()); }).catch(() => {});
+
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (enviando) return;
@@ -67,7 +73,6 @@ function Formulario({ zonas, zonaHoraria, horarios, conAnticipo, condiciones, on
     clave.current ||= crypto.randomUUID();
     setEnviando(true);
     setError(undefined);
-    const personas = Number(texto("personas"));
     let r: ResultadoReserva;
     try {
       // Un pago real tarda en responder: la simulación también.
@@ -89,6 +94,7 @@ function Formulario({ zonas, zonaHoraria, horarios, conAnticipo, condiciones, on
     if (r.ok) return onHecha(r.reserva);
     if (r.anticipo) setAnticipo({ total: r.anticipo, personas });
     if (r.campos) setAnticipo(undefined);
+    if (r.campos?.hora) void leerCupo();
     if (!r.mensaje) return;
     enfocar.current = true;
     setError(r);
@@ -122,17 +128,27 @@ function Formulario({ zonas, zonaHoraria, horarios, conAnticipo, condiciones, on
           <input {...campo("telefono")} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="662 123 4567" maxLength={20} />
         </Campo>
       </div>
-      <Opciones nombre="personas" titulo="Personas" fallas={fallas} className="grid-cols-4" opciones={PERSONAS.map((n) => ({ valor: String(n), texto: n === 8 ? "8+" : String(n), leido: textoPersonas(n) }))} />
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-[1fr_1.25fr_1.25fr] sm:gap-3">
+        <Campo nombre="personas" etiqueta="Personas" fallas={fallas}>
+          <select {...campo("personas")} value={personas || ""} onChange={(e) => setPersonas(Number(e.target.value))}>
+            <option value="" disabled>Elige</option>
+            {Array.from({ length: MAXIMO_PERSONAS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+          </select>
+        </Campo>
         <Campo nombre="fecha" etiqueta="Fecha" fallas={fallas}>
-          <input {...campo("fecha")} type="date" min={hoy || undefined} max={hoy ? sumarDias(hoy, 90) : undefined} onChange={(e) => setHoras(e.target.value ? horasPara(e.target.value, horarios, zonaHoraria) : undefined)} />
+          <input {...campo("fecha")} type="date" min={hoy || undefined} max={hoy ? sumarDias(hoy, 90) : undefined} value={fecha} onChange={(e) => { setFecha(e.target.value); void leerCupo(); }} />
         </Campo>
         <Campo nombre="hora" etiqueta="Hora" fallas={fallas}>
           <select key={horas?.join()} {...campo("hora")} defaultValue="">
             <option value="" disabled>{!horas ? "Primero elige la fecha" : horas.length ? "Elige la hora" : "Sin horario ese día"}</option>
-            {horas?.map((h) => <option key={h} value={h}>{hora12(h)}</option>)}
+            {horas?.map((h) => {
+              const libres = libresEn(cupo, fecha, h);
+              const llena = libres < Math.max(personas, 1);
+              return <option key={h} value={h} disabled={llena}>{hora12(h)}{llena && (libres > 0 ? `, quedan ${libres} lugares` : ", lleno")}</option>;
+            })}
           </select>
         </Campo>
+        <p className="-mt-2 text-suave sm:col-span-full">¿Son más de {MAXIMO_PERSONAS}? <a href={`tel:+52${telefono}`} className="inline-block py-1 underline underline-offset-4">Llámanos</a> y lo arreglamos.</p>
       </div>
       <Opciones nombre="zona" titulo="Zona preferida" fallas={fallas} className="grid-cols-2" opciones={zonas.map((z) => ({ valor: z, texto: z }))} />
       <div>

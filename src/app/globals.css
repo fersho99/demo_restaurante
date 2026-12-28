@@ -18,7 +18,7 @@
 }
 
 @layer base {
-  html { scroll-padding-top: 84px; -webkit-tap-highlight-color: transparent; }
+  html { scroll-padding-top: 72px; -webkit-tap-highlight-color: transparent; }
   body { font-size: 1.0625rem; line-height: 1.5; color: var(--oscuro); background: var(--color-papel); }
   h1, h2, h3 { text-wrap: balance; }
   button, summary, label { cursor: pointer; }
@@ -33,6 +33,10 @@
   .campo { width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 8px; border: 1px solid #8d817a; background: #fff; font-size: 1.0625rem; }
   .campo::placeholder { color: #766a62; }
   .campo[aria-invalid="true"] { border: 2px solid var(--color-error); }
+
+  /* Las pantallas del personal usan una sola letra: los números de Young Serif suben y bajan. */
+  .personal { --fuente-titulo: var(--fuente-texto); }
+  .personal :is(.font-titulo, .titulo-2) { font-weight: 700; }
 
   .panel { margin: auto auto 0; width: 100%; max-width: 560px; max-height: 90svh; padding: 0; overflow: hidden; flex-direction: column; border-radius: 18px 18px 0 0; background: #fff; color: var(--oscuro); overscroll-behavior: contain;
     translate: 0 0; transition: translate .32s cubic-bezier(.32,.72,0,1), overlay .32s allow-discrete, display .32s allow-discrete; }
@@ -50,12 +54,5 @@
   @starting-style { .resumen { translate: 0 160%; } }
   .panel[open] ~ .resumen { visibility: hidden; }
 
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .llama { animation: llama linear both; animation-timeline: view(); }
-    }
-  }
   @media (prefers-reduced-motion: reduce) { .panel, .resumen { transition: none; } }
 }
-
-@keyframes llama { from { translate: 0 -4%; } to { translate: 0 4%; } }

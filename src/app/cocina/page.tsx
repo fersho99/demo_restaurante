@@ -12,5 +12,5 @@ export default async function PantallaCocina() {
   const [n, { token, renovable }] = await Promise.all([obtenerNegocioActual(), haySesion()]);
   if (!capacidades(n.version).pedidos) notFound();
   const leido = token ? await leerCon(token).catch(() => null) : null;
-  return <AppCocina negocio={n.nombre} dentro={!!token || renovable} inicial={leido?.ok ? leido.estado : null} />;
+  return <div className="personal"><AppCocina negocio={n.nombre} dentro={!!token || renovable} inicial={leido?.ok ? leido.estado : null} /></div>;
 }

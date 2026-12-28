@@ -1,6 +1,13 @@
--- Dar acceso a las pantallas del equipo: /mesero (mesero y encargado) y /cocina (cocina y encargado). No es una migración.
+-- Dar acceso a las pantallas del equipo. No es una migración.
+--   mesero:    /mesero
+--   cocina:    /cocina
+--   recepcion: /mostrador, solo reservaciones y lista de espera
+--   caja:      /mostrador, solo cobros y corte
+--   mostrador: /mostrador completo, cuando una persona hace las dos cosas
+--   encargado: /mesero, /cocina y /mostrador
+--   dueno:     todas, y es el único que entra a /panel
 -- 1. En Supabase: Authentication, Users, Add user, Create new user. Escribe su correo y una contraseña, y marca Auto Confirm User.
--- 2. Cambia abajo el correo, el nombre y el rol ('mesero', 'encargado' o 'cocina') y corre esta instrucción.
+-- 2. Cambia abajo el correo, el nombre y el rol (uno de los de arriba) y corre esta instrucción.
 insert into public.personal (usuario_id, nombre, rol)
 select id, 'Nombre de la persona', 'mesero' from auth.users where email = 'correo@ejemplo.com'
 on conflict (usuario_id) do update set nombre = excluded.nombre, rol = excluded.rol, activo = true

@@ -1,14 +1,14 @@
 // Responde la pequeña parte de la API REST de Supabase que usa la web.
 import { randomUUID } from "node:crypto";
 import http from "node:http";
-import { crearBase } from "./base-local.mjs";
+import { cargarVentas, crearBase } from "./base-local.mjs";
 
 export const CLAVE_PUBLICA = "local-publica";
 export const CLAVE_SECRETA = "local-secreta";
 
 /** Personal inventado: solo existe en esta base en memoria. En Supabase, cada cuenta se crea en Authentication. */
 const CLAVE_LOCAL = "solo-en-local";
-const PERSONAL = { mesero: "Luis", mesera: "Sofía", encargado: "Elena", cocina: "Raúl" };
+const PERSONAL = { mesero: "Luis", mesera: "Sofía", encargado: "Elena", cocina: "Raúl", mostrador: "Nora", recepcion: "Iván", caja: "Marta", dueno: "Teresa" };
 
 const nombre = (v) => {
   if (!/^[a-z_]+$/.test(v)) throw Object.assign(new Error(`nombre no válido: ${v}`), { code: "PGRST100" });
@@ -24,6 +24,7 @@ export async function iniciarSupabaseLocal(puerto = 54399) {
     await db.query("insert into public.personal (usuario_id, nombre, rol) values ($1, $2, $3)", [id, quien, rol === "mesera" ? "mesero" : rol]);
     cuentas.set(`${rol}@local.test`, id);
   }
+  await cargarVentas(db);
   const sesiones = new Map();
   let fila = Promise.resolve();
   const enTurno = (tarea) => (fila = fila.then(tarea, tarea));

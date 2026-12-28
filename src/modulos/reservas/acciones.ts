@@ -2,7 +2,7 @@
 
 import { huellaDeOrigen } from "@/lib/origen";
 import { clienteServicio } from "@/lib/supabase";
-import { type DatosReserva, esquemaReserva, falloReserva, type ResultadoReserva } from "./datos";
+import { type DatosReserva, esquemaReserva, falloReserva, type ResultadoReserva, sinLugar } from "./datos";
 
 /** La base revisa horario, zona, fecha y límites antes de guardar. */
 export async function enviarReserva(entrada: DatosReserva): Promise<ResultadoReserva> {
@@ -19,6 +19,7 @@ export async function enviarReserva(entrada: DatosReserva): Promise<ResultadoRes
   });
   if (error?.message === "anticipo_requerido")
     return { ok: false, mensaje: pago ? "El anticipo cambió. Revisa el nuevo total antes de pagar." : "", anticipo: Number(error.details) };
+  if (error?.message === "sin_lugar") return sinLugar(Number(error.details));
   if (error) {
     // Sin datos del cliente en el registro.
     console.error("crear_reservacion", error.code, error.message);

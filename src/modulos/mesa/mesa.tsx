@@ -8,7 +8,7 @@ import { avisarLlegada, salir } from "./acciones";
 import { CartaMesa } from "./carta";
 import { CuentaMesa } from "./cuenta";
 import { Encabezado } from "./encabezado";
-import type { EstadoMesa, Wifi } from "./datos";
+import type { EstadoMesa, EstadoUnido, Wifi } from "./datos";
 import { estaUnido, HojaAyuda, HojaComanda, HojaPagar, HojaPlatillo, HojaReservacion, HojaUnirse, HojaWifi, lista } from "./hojas";
 import { type Producto, useMesa } from "./usar-mesa";
 import { alTocarEnlace, irA, useVista, type Vista } from "./vista";
@@ -126,7 +126,7 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
         )}
         <nav aria-label="Tu mesa" className="bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_-10px_rgb(28_25_23/.28)]">
           <div className="mx-auto grid max-w-[680px] grid-cols-2">
-            {unido || porAbrir ? <a href="#cuenta" aria-current={vista === "cuenta" ? "page" : undefined} className={BARRA}><TextoCuenta total={unido?.saldo} /></a>
+            {unido || porAbrir ? <a href="#cuenta" aria-current={vista === "cuenta" ? "page" : undefined} className={BARRA}><TextoCuenta cuenta={unido} /></a>
               : <button type="button" onClick={() => pedirNombre({ ir: "cuenta" })} className={BARRA}>Mi cuenta</button>}
             <button type="button" onClick={() => setHoja("ayuda")} className={BARRA}>
               Solicitar ayuda
@@ -162,7 +162,8 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
 }
 
 const BARRA = "grid min-h-17 content-center justify-items-center px-2 text-center leading-tight font-bold aria-[current]:text-acento-fuerte";
-const TextoCuenta = ({ total }: { total?: number }) => <>Mi cuenta{!!total && <span className="font-normal text-suave tabular-nums">{pesos(total)}</span>}</>;
+/** Lo que le toca a quien la ve, igual que arriba en Mi cuenta. El total de la mesa está dentro. */
+const TextoCuenta = ({ cuenta: c }: { cuenta?: EstadoUnido }) => <>Mi cuenta{!!c?.mio && c.saldo > 0 && <span className="font-normal text-suave tabular-nums">{c.comensales.length > 1 ? `Te toca ${pesos(c.mio)}` : pesos(c.saldo)}</span>}</>;
 const Enlace = (p: { onClick: () => void; children: ReactNode }) => <button type="button" onClick={p.onClick} className="min-h-11 underline underline-offset-5">{p.children}</button>;
 
 /** Foto del lugar a pantalla completa, con el título tan grande como quepa. */

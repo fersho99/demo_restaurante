@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "./apoyo";
+import { cabeEnPantalla, test } from "./apoyo";
 
 test("se acomoda en todos los tamaños", async ({ page }, info) => {
   test.skip(info.project.name !== "escritorio", "recorre los tamaños por su cuenta");
@@ -37,6 +37,25 @@ test("al bajar recorre la mesa y se puede agregar desde ahí", async ({ page }) 
   await expect(plato).toHaveCSS("opacity", "1");
   await plato.getByRole("button", { name: /Agregar/ }).click();
   await expect(plato.getByText("1", { exact: true })).toBeVisible();
+});
+
+test("menú y reservar están arriba en cualquier pantalla, y la portada no se repite al abrir el menú", async ({ page }) => {
+  await page.goto("/");
+  const barra = page.getByRole("banner");
+  await barra.getByRole("link", { name: "Reservar" }).click();
+  await expect(page.getByRole("heading", { name: "Reserva tu mesa" })).toBeInViewport();
+  await barra.getByRole("link", { name: "Menú" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Menú" })).toBeInViewport();
+  const portada = await page.locator("[data-plato] h2").allTextContents();
+  for (const nombre of (await page.locator("#del-asador h4").allTextContents()).slice(0, 2)) expect(portada).not.toContain(nombre);
+});
+
+test("la promoción de otro día dice cuándo vuelve", async ({ page }) => {
+  await page.goto("/");
+  const promos = page.locator("#promociones li");
+  await expect(promos).toHaveCount(2);
+  await expect(promos.first().getByRole("button", { name: /Agregar/ })).toBeVisible();
+  await expect(promos.last()).toContainText(/Hoy no aplica\. Vuelve (mañana|el (lunes|viernes))\./);
 });
 
 test("con movimiento reducido la portada queda fija", async ({ browser }) => {
@@ -118,6 +137,5 @@ test("el pie da contacto y cabe en pantalla", async ({ page }) => {
   const pie = page.getByRole("contentinfo");
   await expect(pie.getByRole("link", { name: "662 000 0000" })).toHaveAttribute("href", "tel:+526620000000");
   await expect(pie.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /wa\.me/);
-  const nombre = (await pie.getByRole("link", { name: "Siete Sahuaros" }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().right - innerWidth; }));
-  expect(nombre).toBeLessThan(-15);
+  await cabeEnPantalla(page, "footer");
 });

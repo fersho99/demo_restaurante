@@ -14,5 +14,5 @@ export default async function PantallaMesero() {
   if (!capacidades(n.version).mesas) notFound();
   const leido = token ? await leerCon(token).catch(() => null) : null;
   const productos = menu.map(({ id, nombre, disponible, precio, categoria_nombre }) => ({ id, nombre, disponible, precio, categoria_nombre }));
-  return <AppMesero negocio={n.nombre} dentro={!!token || renovable} inicial={leido?.ok ? leido.estado : null} productos={productos} />;
+  return <div className="personal"><AppMesero negocio={n.nombre} dentro={!!token || renovable} inicial={leido?.ok ? leido.estado : null} productos={productos} /></div>;
 }

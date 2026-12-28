@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ancla, pesos } from "@/lib/formato";
 import { Cantidad, Signo } from "@/ui/cantidad";
+import { BarraCategorias, clasesCategoria, useCategoriaActiva } from "@/ui/categorias";
 import { Encabezado } from "./encabezado";
 import type { Mesa, Producto } from "./usar-mesa";
 
@@ -66,24 +67,13 @@ function Renglon({ producto: p, cantidad, puedePedir, onAgregar, onVer, onCambio
 }
 
 function Categorias({ nombres }: { nombres: string[] }) {
-  const [activa, setActiva] = useState(nombres[0]);
-  const barra = useRef<HTMLElement>(null);
-  const llave = nombres.join("|");
-  useEffect(() => {
-    const lista = llave.split("|");
-    const marcar = () => setActiva(lista.findLast((n) => (document.getElementById(`carta-${ancla(n)}`)?.getBoundingClientRect().top ?? Infinity) < innerHeight * 0.4) ?? lista[0]);
-    addEventListener("scroll", marcar, { passive: true });
-    return () => removeEventListener("scroll", marcar);
-  }, [llave]);
-  useEffect(() => {
-    const e = barra.current?.querySelector<HTMLElement>("[aria-current]");
-    if (e) barra.current!.scrollTo({ left: e.offsetLeft - (barra.current!.clientWidth - e.offsetWidth) / 2, behavior: "smooth" });
-  }, [activa]);
+  const activa = useCategoriaActiva(nombres.map((n) => `carta-${ancla(n)}`));
   return (
-    <nav ref={barra} aria-label="Categorías" className="relative -mx-5 flex overflow-x-auto px-3 pb-2 [scrollbar-width:none] md:-mx-10 md:px-7">
-      {nombres.map((n) => (
-        <button key={n} type="button" aria-current={activa === n ? "true" : undefined} onClick={() => document.getElementById(`carta-${ancla(n)}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })} className={`shrink-0 rounded-full px-3.5 leading-11 font-semibold whitespace-nowrap transition-colors duration-200 ${activa === n ? "bg-oscuro text-white" : "text-suave"}`}>{n}</button>
-      ))}
-    </nav>
+    <BarraCategorias activa={activa} className="relative -mx-5 px-5 pb-1.5 md:-mx-10 md:px-10">
+      {nombres.map((n) => {
+        const id = `carta-${ancla(n)}`;
+        return <button key={n} type="button" aria-current={activa === id ? "true" : undefined} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" })} className={clasesCategoria}>{n}</button>;
+      })}
+    </BarraCategorias>
   );
 }

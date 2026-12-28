@@ -1,10 +1,11 @@
 import { capacidades } from "@/config/versiones";
 import { obtenerMenu } from "@/modulos/menu/consultas";
 import { Carta } from "@/modulos/menu/carta";
+import { destacadosDe } from "@/modulos/portada/destacados";
 import { Portada } from "@/modulos/portada/portada";
 import { obtenerPromociones } from "@/modulos/promociones/consultas";
 import { Promociones } from "@/modulos/promociones/promociones";
-import { ordenarVigentes } from "@/modulos/promociones/vigentes";
+import { cuandoVuelve, ordenarVigentes } from "@/modulos/promociones/vigentes";
 import { Reservas } from "@/modulos/reservas/reservas";
 import { obtenerHorarios, obtenerNegocio } from "@/modulos/sucursal/consultas";
 import { datosEstructurados } from "@/modulos/sucursal/datos-estructurados";
@@ -19,7 +20,8 @@ export default async function Inicio() {
   const c = capacidades(n.version);
   const ahora = new Date();
   const fecha = new Intl.DateTimeFormat("en-CA", { timeZone: n.zona_horaria }).format(ahora);
-  const promociones = c.promociones ? ordenarVigentes(await obtenerPromociones(), ahoraEn(n.zona_horaria, ahora).dia, fecha) : [];
+  const { dia } = ahoraEn(n.zona_horaria, ahora);
+  const promociones = c.promociones ? ordenarVigentes(await obtenerPromociones(), dia, fecha).map((p) => ({ ...p, cuando: cuandoVuelve(p, dia, fecha) })) : [];
   const conReservas = c.reservas && !!n.acepta_reservaciones;
   const portada = c.portada && n.portada_url;
 
@@ -34,8 +36,8 @@ export default async function Inicio() {
           <p className="mt-4 text-lg">{n.descripcion}</p>
         </div>
       )}
-      <Carta platillos={menu} conFotos={c.fotos} conPedidos={c.pedidos} whatsapp={n.whatsapp} />
-      <Promociones promociones={promociones} platillos={menu} />
+      <Carta platillos={menu} conFotos={c.fotos} enPortada={portada ? destacadosDe(menu).map((p) => p.id) : []} conPedidos={c.pedidos} whatsapp={n.whatsapp} />
+      <Promociones promociones={promociones} platillos={menu} conReservas={conReservas} />
       {conReservas && <Reservas negocio={n} horarios={horarios} />}
       <Visita negocio={n} horarios={horarios} conFoto={c.fotos} />
     </>

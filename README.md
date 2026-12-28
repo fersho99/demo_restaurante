@@ -17,7 +17,7 @@ Abre http://localhost:3000. Cada arranque empieza con la base recién creada. Pa
 
 ```
 src/app/        rutas; solo arman módulos
-src/modulos/    una carpeta por función: menu, pedido, mesa, mesero, cocina, promociones, sucursal, portada
+src/modulos/    una carpeta por función: menu, pedido, mesa, mesero, cocina, mostrador, panel, promociones, sucursal, portada
 src/ui/         piezas sin conocimiento del restaurante: botón, cantidad
 src/config/     qué incluye cada versión contratada
 src/lib/        Supabase, formato de precios, WhatsApp
@@ -38,7 +38,7 @@ pruebas/        base de datos y recorridos en navegador
 4. Publica el proyecto con las variables de `.env.example`. `SUPABASE_SECRET_KEY` y `REVALIDAR_SECRETO` nunca llevan el prefijo `NEXT_PUBLIC_`.
 5. En Supabase, crea un webhook para `INSERT`, `UPDATE` y `DELETE` de `negocio`, `horarios`, `categorias`, `platillos` y `promociones`: `POST https://<sitio>/api/revalidar` con el encabezado `Authorization: Bearer <REVALIDAR_SECRETO>`.
 6. Pon el Wi-Fi para clientes en `wifi_clientes`. Sin esa fila, el botón no aparece.
-7. Da de alta al equipo con `supabase/agregar-personal.sql`. Los meseros entran en `https://<sitio>/mesero`, cocina en `https://<sitio>/cocina` y el encargado en las dos.
+7. Da de alta al equipo con `supabase/agregar-personal.sql`. Los meseros entran en `/mesero`, cocina en `/cocina`, recepción y caja en `/mostrador`, y el dueño además en `/panel`. El archivo dice qué ve cada rol.
 8. Con el dominio definitivo, saca los QR de las mesas (abajo).
 9. Haz un pedido de prueba para recoger y otro desde una mesa, y confirma que llegan a cocina.
 
@@ -66,6 +66,22 @@ Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 - Al tocar el encabezado de un pedido se puede regresar un paso. El encargado ve además el teléfono, la dirección y el total, y puede cancelar.
 - Los pedidos de hace más de 18 horas ya no aparecen.
 - **En el demo local** entra con `cocina@local.test` o `encargado@local.test`, con la misma contraseña.
+
+### Mostrador: recepción y caja
+
+- Está en `/mostrador`. Quien tiene el rol `mostrador` ve las dos partes; `recepcion` y `caja` ven solo la suya.
+- **Recepción:** confirma, anota por teléfono, da mesa, marca quién llegó o no vino y lleva la lista de espera. Al sentar a alguien se abre su cuenta con el anticipo ya abonado. Suena cuando entra una reservación por confirmar.
+- **Cupo:** `negocio.cupo_por_hora` es cuántas personas con reservación caben por hora de llegada. Vacío es sin límite. La página deja de ofrecer la hora llena; recepción puede pasarse si lo decide.
+- **Caja:** cobra mesas y pedidos para llevar, y al final del turno compara lo contado con lo registrado. Es control interno, no factura ni punto de venta fiscal. Un corte no se puede cambiar.
+- Cancelar una reservación con anticipo no devuelve el dinero: la pantalla recuerda hacerlo.
+
+### Panel del dueño
+
+- Está en `/panel` y solo entra el rol `dueno`. Se actualiza cada minuto.
+- Una venta cuenta desde que se pide, menos lo cancelado; por eso lo vendido y lo cobrado pueden ser distintos mientras hay mesas abiertas.
+- "Descargar para el contador" baja un renglón por día del periodo elegido, para abrir en Excel.
+- **Ventas de ejemplo:** `supabase/demo-ventas.sql` crea 8 semanas inventadas en un negocio demo. Se corre el mismo día del demo y se quita con su PARTE 1. Mientras existan, el panel lo avisa.
+- **En el demo local** entra con `mostrador@local.test`, `recepcion@local.test`, `caja@local.test` o `dueno@local.test`, con la misma contraseña.
 
 ### Seguridad antes de abrir al público
 

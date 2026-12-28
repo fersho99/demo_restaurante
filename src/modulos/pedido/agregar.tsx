@@ -39,7 +39,7 @@ export function Agregar({ platillo, tono = "oscuro", compacta = false }: Props) 
           whileTap={{ scale: 0.94 }}
           aria-label={`Agregar ${platillo.nombre}`}
           onClick={() => alCambiar(1)}
-          className={compacta ? "grid size-11 place-items-center rounded-full bg-oscuro text-white hover:bg-oscuro-claro" : `${clasesBoton(tono)} h-11 min-h-0! w-full px-0!`}
+          className={compacta ? "grid size-11 place-items-center rounded-full bg-oscuro/8 text-oscuro hover:bg-oscuro/14" : `${clasesBoton(tono)} h-11 min-h-0! w-full px-0!`}
         >
           {compacta ? <Signo mas /> : "Agregar"}
         </m.button>

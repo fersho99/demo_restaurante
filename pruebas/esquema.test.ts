@@ -204,11 +204,11 @@ describe("crear_reservacion", () => {
     ["un pago inventado", { pago: "pagado" }, "anticipo_requerido"],
     ["un teléfono falso", { telefono: "1234567890" }, "cliente_telefono"],
   ])("rechaza %s", async (_, cambios, esperado) => expect((await reservar({ telefono: "6628000002", ...cambios })).error).toContain(esperado));
-  it("solo el personal las ve y solo cambia el estado", async () => {
+  it("solo el personal las ve, y nadie las cambia sin pasar por recepción", async () => {
     expect((await anon("select * from reservaciones")).error).toMatch(/permission denied/);
     expect((await anon("select crear_reservacion('{}')")).error).toMatch(/permission denied/);
     expect((await como("authenticated", AJENO, "select * from reservaciones")).filas).toHaveLength(0);
-    expect((await como("authenticated", COCINA, "update reservaciones set estado = 'confirmada' where folio = 1")).cambios).toBe(1);
+    expect((await como("authenticated", COCINA, "update reservaciones set estado = 'confirmada' where folio = 1")).error).toMatch(/permission denied/);
     expect((await como("authenticated", ENCARGADO, "update reservaciones set personas = 1")).error).toMatch(/permission denied/);
   });
   it("sin anticipo se reserva sin pagar, y un negocio real no puede simularlo", async () => {

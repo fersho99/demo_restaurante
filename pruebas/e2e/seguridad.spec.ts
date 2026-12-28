@@ -39,6 +39,7 @@ test("un nombre malicioso queda como texto y en una línea", async ({ page }) =>
 });
 
 test("al cuarto pedido seguido avisa y conserva lo escrito", async ({ page }) => {
+  test.slow(); // Son cuatro pedidos completos.
   const tel = telefono();
   for (let i = 0; i < 4; i++) {
     await page.goto("/");

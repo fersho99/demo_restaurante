@@ -100,7 +100,7 @@ test("si se cae la conexión avisa, y al reintentar no se duplica", async ({ pag
 });
 
 test("Escape cierra el pedido y regresa el foco", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/pedido");
   await abrirPedido(page);
   await expect(page.getByText("Todavía no agregas nada.")).toBeVisible();
   await page.keyboard.press("Escape");

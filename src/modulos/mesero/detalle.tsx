@@ -35,7 +35,7 @@ export function DetalleMesa({ mesa: m, estado, mesero, productos, onVolver, onIr
   return (
     <>
       <main className="mx-auto max-w-[680px] px-5 pb-40">
-        <header className="sticky top-0 z-5 -mx-5 flex items-center justify-between gap-4 bg-papel/95 px-5 pt-3 pb-2 backdrop-blur-md">
+        <header className="sticky top-0 z-5 -mx-5 flex items-center justify-between gap-4 bg-papel px-5 pt-3 pb-2">
           <h1 className="font-titulo text-[1.75rem] leading-tight">Mesa {m.numero}</h1>
           <button type="button" onClick={onVolver} className="min-h-11 shrink-0 font-semibold underline underline-offset-5">Todas las mesas</button>
         </header>
@@ -83,8 +83,11 @@ export function DetalleMesa({ mesa: m, estado, mesero, productos, onVolver, onIr
             <Boton disabled={mesero.ocupado} onClick={async () => { const r = await mesero.ejecutar("abrir_mesa", { p_mesa: m.id }); setError(r.ok ? "" : r.mensaje); }} className="w-full">Abrir mesa {m.numero}</Boton>
           ) : (
             <>
-              <Boton tono="oscuro" onClick={() => setHoja("agregar")} className="flex-1 px-3">Agregar</Boton>
-              {c.saldo > 0 ? <Boton onClick={() => abrirCobro()} className="flex-[1.6] px-3">Cobrar {pesos(c.saldo)}</Boton> : <Boton onClick={() => setHoja("cerrar")} className="flex-[1.6] px-3">Cerrar mesa</Boton>}
+              {/* Lo llamativo es lo que sigue: recién abierta, tomar el pedido; con saldo, cobrar; ya pagada, cerrar. */}
+              <Boton tono={c.total > 0 ? "oscuro" : "acento"} onClick={() => setHoja("agregar")} className={`px-3 ${c.total > 0 ? "flex-1" : "flex-[1.6]"}`}>Agregar</Boton>
+              {c.saldo > 0 ? <Boton onClick={() => abrirCobro()} className="flex-[1.6] px-3">Cobrar {pesos(c.saldo)}</Boton>
+                : c.total > 0 ? <Boton onClick={() => setHoja("cerrar")} className="flex-[1.6] px-3">Cerrar mesa</Boton>
+                : <button type="button" onClick={() => setHoja("cerrar")} className="min-h-13 flex-1 px-3 underline underline-offset-5">Cerrar mesa</button>}
             </>
           )}
         </div>

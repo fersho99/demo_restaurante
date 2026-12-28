@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { Elemento, Grupo } from "@/ui/movimiento";
 import { Accion, type Pedir } from "./accion";
 import { Atenuado } from "./atenuado";
 import { Precio } from "./precio";
@@ -12,12 +11,12 @@ import type { Platillo } from "./tipos";
 export function Renglones({ platillos, foto, ...pedir }: Pedir & { platillos: Platillo[]; foto: "flotante" | "redonda" | null }) {
   const redonda = foto === "redonda";
   return (
-    <Grupo className={redonda ? "grid gap-x-16 gap-y-6 md:grid-cols-2" : "divide-y divide-oscuro/10"}>
+    <ul className={redonda ? "grid gap-x-16 gap-y-6 md:grid-cols-2" : "divide-y divide-oscuro/10"}>
       {platillos.map((p) => {
         const src = foto && p.imagen_url;
         const alt = p.imagen_alt || p.nombre;
         return (
-          <Elemento key={p.id} className={`flex items-center gap-3 ${redonda ? "" : "py-4 lg:py-6"}`}>
+          <li key={p.id} className={`flex items-center gap-3 ${redonda ? "" : "py-4 lg:py-6"}`}>
             <Atenuado platillo={p} className="relative flex min-w-0 flex-1 items-center gap-3.5">
               {src && (
                 <div className={`relative size-12 shrink-0 overflow-hidden ${redonda ? "rounded-full" : "rounded-lg lg:pointer-fine:hidden"}`}>
@@ -36,9 +35,9 @@ export function Renglones({ platillos, foto, ...pedir }: Pedir & { platillos: Pl
               <span className="ml-auto text-right text-lg font-bold lg:text-xl"><Precio inicial={p} /></span>
             </Atenuado>
             <div className={`flex shrink-0 justify-end ${pedir.conPedidos ? "lg:w-24" : ""}`}><Accion platillo={p} compacta {...pedir} /></div>
-          </Elemento>
+          </li>
         );
       })}
-    </Grupo>
+    </ul>
   );
 }

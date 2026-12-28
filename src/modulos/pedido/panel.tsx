@@ -4,15 +4,17 @@ import { useAnimationControls } from "motion/react";
 import * as m from "motion/react-m";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { pesos } from "@/lib/formato";
 import { Boton } from "@/ui/boton";
 import { Cantidad, Signo } from "@/ui/cantidad";
 import { MAXIMO } from "./carrito";
 import { type Linea, type ProductoPedido, usePedido } from "./proveedor";
 
-export function BotonPedido() {
+/** En celular su lugar lo toman los accesos: ahí el pedido vive en la barra de abajo, menos al llenar el formulario. */
+export function BotonPedido({ children }: { children: ReactNode }) {
   const { piezas, abrir, aviso } = usePedido();
+  const enPedido = usePathname().startsWith("/pedido");
   const contador = useAnimationControls();
   const previas = useRef(piezas);
 
@@ -23,9 +25,12 @@ export function BotonPedido() {
   }, [piezas, aviso, contador]);
 
   return (
-    <button type="button" onClick={abrir} className="min-h-11 rounded-[9px] bg-white px-3 font-semibold whitespace-nowrap text-oscuro min-[360px]:px-4">
-      Mi pedido <m.span animate={contador} className="inline-block tabular-nums">{piezas}</m.span>
-    </button>
+    <>
+      {!enPedido && children}
+      <button type="button" onClick={abrir} className={`min-h-11 rounded-lg bg-white px-4 font-semibold whitespace-nowrap text-oscuro ${enPedido ? "" : "hidden lg:block"}`}>
+        Mi pedido <m.span animate={contador} className="inline-block tabular-nums">{piezas}</m.span>
+      </button>
+    </>
   );
 }
 
@@ -139,7 +144,7 @@ function Sugerencias({ productos }: { productos: ProductoPedido[] }) {
             <Foto src={p.imagen_url} className="size-12" />
             <span className="min-w-0 flex-1 leading-tight font-semibold">{p.nombre}</span>
             <span className="tabular-nums">{pesos(p.precio)}</span>
-            <button type="button" aria-label={`Agregar ${p.nombre}`} onClick={() => agregar(p.id)} className="grid size-11 place-items-center rounded-full bg-oscuro text-white hover:bg-oscuro-claro"><Signo mas /></button>
+            <button type="button" aria-label={`Agregar ${p.nombre}`} onClick={() => agregar(p.id)} className="grid size-11 place-items-center rounded-full bg-oscuro/8 hover:bg-oscuro/14"><Signo mas /></button>
           </li>
         ))}
       </ul>

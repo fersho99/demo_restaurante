@@ -137,6 +137,6 @@ Pagos en la página (ni simulados), factura, impresora de cocina, punto de venta
 ## Decisiones aprobadas
 
 1. El mesero abre la mesa.
-2. La pantalla del mesero se hace en este proyecto, después de la del cliente. El tablero de cocina también se hace aquí desde el 28 de diciembre.
+2. La pantalla del mesero se hace en este proyecto, después de la del cliente. El tablero de cocina, el mostrador (recepción y caja) y el panel del dueño también se hacen aquí desde el 28 de diciembre.
 3. Se paga al final. El cliente avisa si pagará en efectivo o con tarjeta; no hay pagos en la página por el momento.
 4. Va en la versión Avanzado para el demo.
