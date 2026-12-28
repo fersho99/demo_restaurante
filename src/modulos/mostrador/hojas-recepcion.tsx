@@ -6,12 +6,13 @@ import { pesos } from "@/lib/formato";
 import { enlaceWhatsApp } from "@/lib/whatsapp";
 import { nuevaClave } from "@/modulos/pedido/carrito";
 import { fechaLarga, horasPara, sumarDias } from "@/modulos/reservas/horas";
-import { hora12 } from "@/modulos/sucursal/horario";
+import { ahoraEn, hora12 } from "@/modulos/sucursal/horario";
 import { Boton } from "@/ui/boton";
 import { atributos, Campo, Falla, Hoja } from "@/ui/hoja";
 import { esquemaAnotar, esquemaEspera, type MesaSala, personasDe, porHora, type Recepcion, type Reserva, type ResultadoMostrador } from "./datos";
 import type { Local, Mostrador } from "./pantalla";
 import { Dato, ENLACE, OPCION, SUAVE } from "./piezas";
+import { apartadaPara, cabe, mayorGrupo } from "./sala";
 
 type Comun = { abierta: boolean; onCerrar: () => void; recepcion: Recepcion; local: Local; mostrador: Mostrador };
 
@@ -31,7 +32,7 @@ export function HojaAnotar({ abierta, onCerrar, recepcion: rec, local, mostrador
   const clave = useRef("");
   const horas = fecha ? horasPara(fecha, local.horarios, local.zonaHoraria) : [];
   const van = porHora(rec.reservas, fecha).find((h) => h.hora === Number(hora.slice(0, 2)))?.personas ?? 0;
-  const libres = rec.cupo && hora ? Math.max(0, rec.cupo - van) : Infinity;
+  const libres = !hora || !fecha ? Infinity : rec.por_mesas ? mayorGrupo(rec, { fecha, hora }) : rec.cupo ? Math.max(0, rec.cupo - van) : Infinity;
   const pasa = Number(personas) > libres;
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
@@ -78,7 +79,7 @@ export function HojaAnotar({ abierta, onCerrar, recepcion: rec, local, mostrador
           {fallas.zona && <p className="mt-2 font-semibold text-error">{fallas.zona}</p>}
         </fieldset>
         <Campo id="a-nota" etiqueta="Nota (opcional)" falla={fallas.nota}><input {...atributos("a-nota", fallas.nota)} name="nota" autoComplete="off" maxLength={200} placeholder="Silla para bebé" /></Campo>
-        {pasa && <p role="status" className="rounded-lg bg-niebla p-4 font-semibold">{libres > 0 ? `A esa hora solo ${libres === 1 ? "queda 1 lugar" : `quedan ${libres} lugares`}.` : "Esa hora ya está llena."} Puedes anotarla si sabes que van a caber.</p>}
+        {pasa && <p role="status" className="rounded-lg bg-niebla p-4 font-semibold">{!libres ? (rec.por_mesas ? "A esa hora ya no hay mesas para reservar." : "Esa hora ya está llena.") : rec.por_mesas ? `La mesa libre más grande a esa hora es para ${libres}.` : `A esa hora solo ${libres === 1 ? "queda 1 lugar" : `quedan ${libres} lugares`}.`} Puedes anotarla si sabes que van a caber.</p>}
         <Falla>{error}</Falla>
         <div className="grid gap-3">
           <Boton type="submit" disabled={mostrador.ocupado} className="w-full">{mostrador.ocupado ? "Guardando" : pasa ? "Anotar de todos modos" : "Anotar"}</Boton>
@@ -153,18 +154,37 @@ export function HojaReserva({ abierta, onCerrar, reserva: r, esHoy, mostrador, o
   );
 }
 
-function Mesas({ mesas, elegida, ocupado, conOcupadas, onElegir }: { mesas: MesaSala[]; elegida: number | null; ocupado: boolean; conOcupadas: boolean; onElegir: (m: MesaSala) => void }) {
+type Opcion = MesaSala & { apartada?: string };
+const asientosDe = (n: number) => (n === 1 ? "1 asiento" : `${n} asientos`);
+
+function Mesas({ mesas, elegida, ocupado, bloqueaApartadas = false, onElegir }: { mesas: Opcion[]; elegida: number | null; ocupado: boolean; bloqueaApartadas?: boolean; onElegir: (m: MesaSala) => void }) {
   return (
     <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
-      {mesas.filter((m) => conOcupadas || !m.ocupada).map((m) => (
-        <li key={m.id}>
-          <button type="button" aria-pressed={m.id === elegida} disabled={ocupado} onClick={() => onElegir(m)} aria-label={`Mesa ${m.numero}${m.apartada ? `, apartada ${hora12(m.apartada)}` : ""}`} className="grid min-h-18 w-full content-center rounded-xl bg-niebla px-1 text-2xl leading-tight font-bold disabled:opacity-60 aria-pressed:bg-oscuro aria-pressed:text-white">
-            {m.numero}
-            {(m.apartada || (conOcupadas && m.ocupada)) && <span className="text-sm font-normal">{m.apartada ? `Apartada ${hora12(m.apartada)}` : "Ocupada"}</span>}
-          </button>
-        </li>
-      ))}
+      {mesas.map((m) => {
+        const detalle = [m.asientos && asientosDe(m.asientos), m.apartada ? `apartada ${hora12(m.apartada)}` : m.ocupada && "ocupada"].filter(Boolean) as string[];
+        return (
+          <li key={m.id}>
+            <button type="button" aria-pressed={m.id === elegida} disabled={ocupado || (bloqueaApartadas && !!m.apartada)} onClick={() => onElegir(m)} aria-label={[`Mesa ${m.numero}`, ...detalle].join(", ")} className="grid h-full min-h-20 w-full content-center rounded-xl bg-niebla px-1 py-2 text-2xl leading-tight font-bold disabled:opacity-60 aria-pressed:bg-oscuro aria-pressed:text-white">
+              {m.numero}
+              {detalle.map((d) => <span key={d} className="text-sm font-normal first-letter:uppercase">{d}</span>)}
+            </button>
+          </li>
+        );
+      })}
     </ul>
+  );
+}
+
+const porTamano = (a: MesaSala, b: MesaSala) => (a.asientos ?? 99) - (b.asientos ?? 99) || a.numero - b.numero;
+
+/** Primero las que sirven; las demás quedan a la mano por si recepción junta mesas o ya se van a desocupar. */
+function PorGrupos({ mesas, sirve, titulo, ...resto }: { mesas: Opcion[]; sirve: (m: Opcion) => boolean; titulo: string; elegida: number | null; ocupado: boolean; bloqueaApartadas?: boolean; onElegir: (m: MesaSala) => void }) {
+  const [si, no] = [mesas.filter(sirve).sort(porTamano), mesas.filter((m) => !sirve(m)).sort((a, b) => a.numero - b.numero)];
+  return (
+    <>
+      {si.length > 0 && <div><h3 className="mb-3 font-semibold">{titulo}</h3><Mesas {...resto} mesas={si} /></div>}
+      {no.length > 0 && <div><h3 className="mb-3 font-semibold">{si.length ? "Las demás" : "No hay una libre donde quepan. Las demás:"}</h3><Mesas {...resto} mesas={no} /></div>}
+    </>
   );
 }
 
@@ -175,30 +195,32 @@ export function HojaDarMesa({ abierta, onCerrar, recepcion: rec, mostrador, rese
     if (!hecho.ok) return setError(hecho.mensaje);
     onCerrar();
   }
-  // Lo ocupado y apartado que se conoce es de hoy.
-  const mesas = esHoy ? rec.mesas : rec.mesas.map((m) => ({ ...m, ocupada: false, apartada: null }));
+  // Lo ocupado que se conoce es de este momento.
+  const mesas = rec.mesas.map((m) => ({ ...m, ocupada: esHoy && m.ocupada, apartada: apartadaPara(rec, m.id, r, r.id)?.hora }));
   return (
     <Hoja abierta={abierta} titulo={`Mesa para ${r.nombre}`} onCerrar={onCerrar}>
       <div className="grid gap-5">
-        <p className="text-lg">{personasDe(r.personas)}, {hora12(r.hora)}. Prefieren: {r.zona.toLowerCase()}.</p>
+        <p className="text-lg">{hora12(r.hora)}, {personasDe(r.personas)}. Prefieren: {r.zona.toLowerCase()}.</p>
         <Falla>{error}</Falla>
-        <Mesas mesas={mesas} elegida={r.mesa_id} ocupado={mostrador.ocupado} conOcupadas onElegir={(m) => void dar(m.id)} />
-        {r.mesa_id && <button type="button" disabled={mostrador.ocupado} onClick={() => void dar(null)} className={`${ENLACE} justify-self-start`}>Quitar la mesa</button>}
+        <PorGrupos titulo="Les quedan" mesas={mesas} sirve={(m) => !m.apartada && !m.ocupada && cabe(m, r.personas)} elegida={r.mesa_id} ocupado={mostrador.ocupado} bloqueaApartadas onElegir={(m) => void dar(m.id)} />
+        {r.mesa_id && !rec.por_mesas && <button type="button" disabled={mostrador.ocupado} onClick={() => void dar(null)} className={`${ENLACE} justify-self-start`}>Quitar la mesa</button>}
       </div>
     </Hoja>
   );
 }
 
 type PropsSentar = Comun & {
-  quien: { nombre: string; personas: number }; sugerida: number | null; yaEspera: boolean;
+  quien: { nombre: string; personas: number }; sugerida: number | null; reservaId?: string; yaEspera: boolean;
   onElegir: (mesa: number | null) => Promise<ResultadoMostrador>; onSeFue?: () => Promise<ResultadoMostrador>;
 };
 
 /** Al elegir la mesa se abre su cuenta, con el anticipo ya abonado. */
-export function HojaSentar({ abierta, onCerrar, recepcion: rec, mostrador, quien, sugerida, yaEspera, onElegir, onSeFue }: PropsSentar) {
+export function HojaSentar({ abierta, onCerrar, recepcion: rec, local, mostrador, quien, sugerida, reservaId, yaEspera, onElegir, onSeFue }: PropsSentar) {
   const [error, setError] = useState("");
+  const m = ahoraEn(local.zonaHoraria).minuto;
+  const ahora = { fecha: rec.hoy, hora: `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}` };
   const suya = rec.mesas.find((m) => m.id === sugerida);
-  const libres = rec.mesas.filter((m) => !m.ocupada && m.id !== sugerida);
+  const libres = rec.mesas.filter((m) => !m.ocupada && m.id !== sugerida).map((m) => ({ ...m, apartada: apartadaPara(rec, m.id, ahora, reservaId)?.hora }));
   async function listo(tarea: Promise<ResultadoMostrador>, texto: string) {
     const r = await tarea;
     if (!r.ok) return setError(r.mensaje);
@@ -213,10 +235,7 @@ export function HojaSentar({ abierta, onCerrar, recepcion: rec, mostrador, quien
         <Falla>{error}</Falla>
         {suya && (suya.ocupada ? <p className="rounded-lg bg-niebla p-4 font-semibold">Su mesa era la {suya.numero}, pero sigue ocupada.</p>
           : <Boton disabled={mostrador.ocupado} onClick={() => void sentar(suya)} className="w-full">Sentar en la mesa {suya.numero}</Boton>)}
-        <div>
-          <h3 className="mb-3 font-semibold">{suya && !suya.ocupada ? "O en otra mesa libre" : "Mesas libres"}</h3>
-          {libres.length ? <Mesas mesas={libres} elegida={null} ocupado={mostrador.ocupado} conOcupadas={false} onElegir={(m) => void sentar(m)} /> : <p className="text-lg text-suave">No hay mesas libres.</p>}
-        </div>
+        {libres.length ? <PorGrupos titulo={suya && !suya.ocupada ? "O en otra mesa libre" : "Mesas libres donde caben"} mesas={libres} sirve={(m) => !m.apartada && cabe(m, quien.personas)} elegida={null} ocupado={mostrador.ocupado} onElegir={(m) => void sentar(m)} /> : <p className="text-lg text-suave">No hay mesas libres.</p>}
         {!yaEspera && <button type="button" disabled={mostrador.ocupado} onClick={() => void listo(onElegir(null), `${quien.nombre} espera mesa.`)} className={`${SUAVE} w-full`}>Que espere su mesa</button>}
         {onSeFue && <button type="button" disabled={mostrador.ocupado} onClick={() => void listo(onSeFue(), `${quien.nombre} salió de la lista.`)} className={`${ENLACE} justify-self-start`}>Ya no quiso esperar</button>}
       </div>

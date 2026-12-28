@@ -25,12 +25,12 @@ it("limpia los datos y marca todos los errores juntos", () => {
   expect(new Set(r.error!.issues.map((i) => i.path[0]))).toEqual(new Set(["nombre", "telefono", "personas", "fecha", "hora", "zona", "aviso"]));
 });
 
-it("una hora sin reservaciones no tiene límite", () => {
-  const cupo = [{ fecha: "2027-01-04", hora: 20, libres: 3 }];
-  expect([libresEn(cupo, "2027-01-04", "20:30"), libresEn(cupo, "2027-01-04", "21:00"), libresEn(cupo, "2027-01-05", "20:30")]).toEqual([3, Infinity, Infinity]);
+it("una hora sin dato no tiene límite", () => {
+  const dia = { maximo: 8, lugares: { "20:30": 3, "21:00": 0 } };
+  expect([libresEn(dia, "20:30"), libresEn(dia, "21:00"), libresEn(dia, "13:00"), libresEn(undefined, "20:30")]).toEqual([3, 0, Infinity, Infinity]);
 });
 
 it("arma el mensaje de WhatsApp", () =>
   expect(mensajeReserva({ folio: 3, nombre: "Ana", personas: 8, fecha: "2027-01-04", hora: "20:00", zona: "Terraza", anticipo: 800 }, "Siete Sahuaros")).toBe(
-    "Hola, Siete Sahuaros. Quiero confirmar mi reservación 3.\nA nombre de Ana\n8 personas\nlunes 4 de enero, 8 p.m.\nTerraza\nAnticipo: $800 (pago simulado)",
+    "Hola, Siete Sahuaros. Quiero confirmar mi reservación 3.\nA nombre de Ana\n8 personas\nlunes 4 de enero, 8 p.m.\nZona preferida: Terraza\nAnticipo: $800 (pago simulado)",
   ));

@@ -57,7 +57,11 @@ test("llega, se sienta y su anticipo ya está en la cuenta", async ({ page }) =>
   const [nombre, mesa] = [unico("Rosa"), await nuevaMesa({ abierta: false })];
   await reservar(nombre, { anticipo: 200 });
   await entrar(page, "mostrador");
-  await page.getByRole("button", { name: `Dar mesa a ${nombre}` }).click();
+  // Ya trae una mesa apartada; recepción la cambia.
+  await page.getByRole("button", { name: `${nombre}, 2 personas` }).click();
+  await page.getByRole("button", { name: /^(Cambiar la|Dar) mesa$/ }).click();
+  await captura(page, "dar-mesa");
+  await cabeEnPantalla(page, "dialog[open]");
   await page.getByRole("dialog").getByRole("button", { name: `Mesa ${mesa.numero}`, exact: true }).click();
   await expect(page.locator("li", { hasText: nombre })).toContainText(`mesa ${mesa.numero}`);
   await captura(page, "recepcion");
@@ -86,12 +90,31 @@ test("anota por teléfono y avisa cuando la hora se llena", async ({ page }, inf
   await hoja.getByLabel("Fecha").fill(new Date(Date.now() + dias * 864e5).toISOString().slice(0, 10));
   await hoja.getByLabel("Hora").selectOption("14:30");
   await hoja.getByText("Terraza", { exact: true }).click();
-  await expect(hoja.getByText(/solo quedan 40 lugares/)).toBeVisible();
+  await expect(hoja.getByText(/La mesa libre más grande a esa hora es para 10/)).toBeVisible();
   await captura(page, "anotar");
   await cabeEnPantalla(page, "dialog[open]");
   await hoja.getByRole("button", { name: "Anotar de todos modos" }).click();
   await expect(page.getByText(`Anotada: ${nombre}`)).toBeVisible();
   expect(await sql(`select estado::text, origen, personas, anticipo::int from reservaciones where cliente_nombre = '${nombre}'`)).toEqual([{ estado: "confirmada", origen: "telefono", personas: 45, anticipo: 0 }]);
+});
+
+test("si la mesa se alarga, avisa y pasa la reservación a otra", async ({ page }) => {
+  const [nombre, mesa] = [unico("Fausto"), await nuevaMesa()];
+  const [r] = await reservar(nombre, { min: 20 });
+  await sql(`update reservaciones set mesa_id = ${mesa.id} where id = '${r!.id}'`);
+  await entrar(page, "recepcion");
+  const aviso = page.locator(`[data-alargada="${r!.folio}"]`);
+  await expect(aviso).toContainText(`La mesa ${mesa.numero} no se ha desocupado`);
+  await captura(page, "alargada");
+  await cabeEnPantalla(page, "main");
+  await aviso.getByRole("button", { name: new RegExp(`^Pasar a ${nombre} a la mesa`) }).click();
+  await expect(aviso).toHaveCount(0);
+  await expect(page.getByText(`${nombre} ahora tiene la mesa`)).toBeVisible();
+  expect((await sql(`select mesa_id from reservaciones where id = '${r!.id}'`))[0]!.mesa_id).not.toBe(mesa.id);
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(aviso).toBeVisible();
+  await mesa.cerrar();
+  await expect(aviso).toHaveCount(0);
 });
 
 test("lista de espera: agregar y sentar", async ({ page }) => {

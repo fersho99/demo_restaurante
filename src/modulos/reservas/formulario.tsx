@@ -10,7 +10,7 @@ import { hora12, type Horario } from "@/modulos/sucursal/horario";
 import { Boton } from "@/ui/boton";
 import { enviarReserva } from "./acciones";
 import { type FalloReserva, mensajeReserva, MAXIMO_PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
-import { fechaEn, fechaLarga, type HoraConCupo, horasPara, libresEn, sumarDias } from "./horas";
+import { fechaEn, fechaLarga, horasPara, libresEn, type LugaresDelDia, sumarDias } from "./horas";
 
 type Props = { negocio: string; whatsapp: string; telefono: string; zonas: string[]; zonaHoraria: string; horarios: Horario[]; conAnticipo: boolean; condiciones: string };
 
@@ -37,7 +37,10 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
   const hoy = useSyncExternalStore(sinCambios, () => fechaEn(zonaHoraria), () => "");
   const [fecha, setFecha] = useState("");
   const [personas, setPersonas] = useState(0);
-  const [cupo, setCupo] = useState<HoraConCupo[]>([]);
+  const [lugares, setLugares] = useState<LugaresDelDia & { fecha: string }>();
+  const delDia = lugares?.fecha === fecha ? lugares : undefined;
+  /** Un grupo más grande que la mesa más grande se arregla por teléfono. */
+  const tope = Math.min(MAXIMO_PERSONAS, lugares?.maximo ?? MAXIMO_PERSONAS);
   const horas = fecha ? horasPara(fecha, horarios, zonaHoraria) : undefined;
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<FalloReserva>();
@@ -62,7 +65,9 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
   }, [anticipo]);
 
   /** Si falla, se ofrecen todas: la base vuelve a revisar antes de guardar. */
-  const leerCupo = () => fetch("/api/reservas", { cache: "no-store" }).then(async (r) => { if (r.ok) setCupo(await r.json()); }).catch(() => {});
+  const leerLugares = (dia: string) => {
+    if (dia) void fetch(`/api/reservas?fecha=${dia}`, { cache: "no-store" }).then(async (r) => { if (r.ok) setLugares({ fecha: dia, ...(await r.json()) }); }).catch(() => {});
+  };
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -94,7 +99,7 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
     if (r.ok) return onHecha(r.reserva);
     if (r.anticipo) setAnticipo({ total: r.anticipo, personas });
     if (r.campos) setAnticipo(undefined);
-    if (r.campos?.hora) void leerCupo();
+    if (r.campos?.hora) leerLugares(fecha);
     if (!r.mensaje) return;
     enfocar.current = true;
     setError(r);
@@ -136,19 +141,19 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
           </select>
         </Campo>
         <Campo nombre="fecha" etiqueta="Fecha" fallas={fallas}>
-          <input {...campo("fecha")} type="date" min={hoy || undefined} max={hoy ? sumarDias(hoy, 90) : undefined} value={fecha} onChange={(e) => { setFecha(e.target.value); void leerCupo(); }} />
+          <input {...campo("fecha")} type="date" min={hoy || undefined} max={hoy ? sumarDias(hoy, 90) : undefined} value={fecha} onChange={(e) => { setFecha(e.target.value); leerLugares(e.target.value); }} />
         </Campo>
         <Campo nombre="hora" etiqueta="Hora" fallas={fallas}>
           <select key={horas?.join()} {...campo("hora")} defaultValue="">
             <option value="" disabled>{!horas ? "Primero elige la fecha" : horas.length ? "Elige la hora" : "Sin horario ese día"}</option>
             {horas?.map((h) => {
-              const libres = libresEn(cupo, fecha, h);
+              const libres = libresEn(delDia, h);
               const llena = libres < Math.max(personas, 1);
-              return <option key={h} value={h} disabled={llena}>{hora12(h)}{llena && (libres > 0 ? `, quedan ${libres} lugares` : ", lleno")}</option>;
+              return <option key={h} value={h} disabled={llena}>{hora12(h)}{llena && (libres > 0 ? `, solo hasta ${libres}` : ", lleno")}</option>;
             })}
           </select>
         </Campo>
-        <p className="-mt-2 text-suave sm:col-span-full">¿Son más de {MAXIMO_PERSONAS}? <a href={`tel:+52${telefono}`} className="inline-block py-1 underline underline-offset-4">Llámanos</a> y lo arreglamos.</p>
+        <p className="-mt-2 text-suave sm:col-span-full">¿Son más de {tope}? <a href={`tel:+52${telefono}`} className="inline-block py-1 underline underline-offset-4">Llámanos</a> y lo arreglamos.</p>
       </div>
       <Opciones nombre="zona" titulo="Zona preferida" fallas={fallas} className="grid-cols-2" opciones={zonas.map((z) => ({ valor: z, texto: z }))} />
       <div>
@@ -183,7 +188,7 @@ function Confirmacion({ reserva: r, negocio, whatsapp, condiciones, onOtra }: Pr
     titulo.current?.focus({ preventScroll: true });
     titulo.current?.scrollIntoView({ block: "nearest" });
   }, []);
-  const datos = [["A nombre de", r.nombre], ["Personas", textoPersonas(r.personas)], ["Fecha", fechaLarga(r.fecha)], ["Hora", hora12(r.hora)], ["Zona", r.zona], ...(r.anticipo ? [["Anticipo simulado", pesos(r.anticipo)]] : [])];
+  const datos = [["A nombre de", r.nombre], ["Personas", textoPersonas(r.personas)], ["Fecha", fechaLarga(r.fecha)], ["Hora", hora12(r.hora)], ["Zona preferida", r.zona], ...(r.anticipo ? [["Anticipo simulado", pesos(r.anticipo)]] : [])];
   return (
     <div className="grid gap-6 py-4">
       <svg viewBox="0 0 48 48" aria-hidden className="size-14 fill-none stroke-sobre-acento stroke-[3.5] [stroke-linecap:round] [stroke-linejoin:round]">

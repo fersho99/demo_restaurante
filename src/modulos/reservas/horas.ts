@@ -25,9 +25,9 @@ export function horasPara(fecha: string, horarios: Horario[], zona: string, mome
   return [...horas].sort((a, b) => a - b).map(texto);
 }
 
-/** Solo vienen las horas de reloj que ya tienen reservaciones. */
-export type HoraConCupo = { fecha: string; hora: number; libres: number };
-export const libresEn = (cupo: HoraConCupo[], fecha: string, hora: string) => cupo.find((c) => c.fecha === fecha && c.hora === Number(hora.slice(0, 2)))?.libres ?? Infinity;
+/** El grupo más grande que cabe a cada hora; la que no viene no tiene límite. `maximo`: los asientos de la mesa más grande. */
+export type LugaresDelDia = { maximo: number | null; lugares: Record<string, number> };
+export const libresEn = (dia: LugaresDelDia | undefined, hora: string) => dia?.lugares[hora] ?? Infinity;
 
 const largo = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 export const fechaLarga = (fecha: string) => largo.format(new Date(`${fecha}T00:00:00Z`)).replace(",", "");

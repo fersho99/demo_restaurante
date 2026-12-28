@@ -10,6 +10,7 @@ import { type EnEspera, personasDe, porHora, rato, type Recepcion, type Reserva 
 import { HojaAnotar, HojaDarMesa, HojaEspera, HojaReserva, HojaSentar } from "./hojas-recepcion";
 import type { Local, Mostrador } from "./pantalla";
 import { Bloque, CLARO, ENLACE, FUERTE, SUAVE } from "./piezas";
+import { mesasPorHora, seAlargan } from "./sala";
 
 type Abierta = { hoja: "anotar" | "espera" } | { hoja: "ver" | "mesa" | "llego"; id: string } | { hoja: "sentar"; id: string };
 
@@ -33,7 +34,14 @@ export function ParteRecepcion({ recepcion: rec, local, mostrador }: { recepcion
   const llegan = delDia.filter((r) => r.estado === "confirmada").sort((a, b) => Number(b.espera !== null) - Number(a.espera !== null));
   const pasaron = delDia.filter((r) => r.estado === "cumplida" || r.estado === "no_vino");
   const otras = rec.reservas.filter((r) => r.estado === "pendiente" && r.fecha !== dia);
-  const horas = porHora(rec.reservas, dia);
+  const tope = rec.por_mesas ? rec.mesas.filter((m) => m.reservable && m.asientos).length : rec.cupo;
+  const horas = rec.por_mesas ? mesasPorHora(rec, dia) : porHora(rec.reservas, dia).map((h) => ({ hora: h.hora, n: h.personas }));
+  const alargadas = seAlargan(rec);
+
+  async function pasar(r: Reserva, a: { id: number; numero: number }, de: { id: number; numero: number }, deshace = false) {
+    const res = await mostrador.hacer("recepcion_dar_mesa", { p_reserva: r.id, p_mesa: a.id });
+    mostrador.avisar(res.ok ? { texto: `${r.nombre} ahora tiene la mesa ${a.numero}.`, deshacer: deshace ? undefined : () => void pasar(r, de, a, true) } : { texto: res.mensaje });
+  }
 
   async function mover(r: Reserva, a: keyof typeof QUEDO, de: keyof typeof QUEDO = r.estado as "pendiente", deshace = false) {
     const res = await mostrador.hacer("recepcion_mover", { p_reserva: r.id, p_de: de, p_a: a });
@@ -72,11 +80,29 @@ export function ParteRecepcion({ recepcion: rec, local, mostrador }: { recepcion
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <div className="grid grid-cols-1 gap-4">
+          {alargadas.length > 0 && (
+            <Bloque titulo="Su mesa sigue ocupada" oscuro>
+              <ul className="grid grid-cols-1 gap-6">
+                {alargadas.map(({ reserva: r, mesa, otras }) => (
+                  <li key={r.id} data-alargada={r.folio} className="grid grid-cols-1 items-center gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <div className="leading-snug">
+                      <h3 className="text-lg font-bold wrap-anywhere">{r.nombre}, {personasDe(r.personas)}, {r.tarde < 0 ? `en ${-r.tarde} min` : `a las ${hora12(r.hora)}`}</h3>
+                      <p className="text-white/80">{otras[0] ? `La mesa ${mesa.numero} no se ha desocupado. En la ${otras[0].numero} caben ${otras[0].asientos}${otras[0].zona ? `, ${otras[0].zona.toLowerCase()}` : ""}.` : `La mesa ${mesa.numero} no se ha desocupado y no hay otra libre donde quepan. Si llegan antes, toca "Ya llegó" y que esperen su mesa.`}</p>
+                    </div>
+                    <div className="flex gap-2.5 max-sm:*:flex-1">
+                      {otras.length !== 1 && <button type="button" onClick={() => abrir({ hoja: "mesa", id: r.id })} aria-label={`Elegir otra mesa para ${r.nombre}`} className={EN_OSCURO}>{otras.length ? "Otra" : "Ver mesas"}</button>}
+                      {otras[0] && <button type="button" disabled={mostrador.ocupado} onClick={() => void pasar(r, otras[0]!, mesa)} aria-label={`Pasar a ${r.nombre} a la mesa ${otras[0].numero}`} className="min-h-12 rounded-lg bg-white px-5 font-semibold text-oscuro disabled:opacity-60">Pasar a la {otras[0].numero}</button>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Bloque>
+          )}
           {pendientes.length > 0 && (
             <Bloque titulo="Por confirmar" oscuro>
               <ul className="grid grid-cols-1 gap-6">
                 {pendientes.map((r) => (
-                  <Renglon key={r.id} reserva={r} detalle={[r.zona, r.anticipo > 0 && `dejó ${pesos(r.anticipo)} de anticipo`]} onVer={() => abrir({ hoja: "ver", id: r.id })} claseDetalle="text-white/80">
+                  <Renglon key={r.id} reserva={r} detalle={[r.zona, r.mesa ? `mesa ${r.mesa}` : rec.por_mesas && "sin mesa libre donde quepan", r.anticipo > 0 && `dejó ${pesos(r.anticipo)} de anticipo`]} onVer={() => abrir({ hoja: "ver", id: r.id })} claseDetalle="text-white/80">
                     <button type="button" disabled={mostrador.ocupado} onClick={() => void mover(r, "cancelada")} aria-label={`No hay lugar para ${r.nombre}`} className={EN_OSCURO}>No hay lugar</button>
                     <button type="button" disabled={mostrador.ocupado} onClick={() => void mover(r, "confirmada")} aria-label={`Confirmar a ${r.nombre}`} className="min-h-12 rounded-lg bg-white px-5 font-semibold text-oscuro disabled:opacity-60">Confirmar</button>
                   </Renglon>
@@ -120,21 +146,21 @@ export function ParteRecepcion({ recepcion: rec, local, mostrador }: { recepcion
         </div>
 
         <div className="grid grid-cols-1 gap-4">
-          <Bloque titulo="Lugares ocupados">
+          <Bloque titulo={rec.por_mesas ? "Mesas apartadas" : "Lugares ocupados"}>
             {!horas.length && <p className="text-lg text-suave">Todavía nadie reserva ese día.</p>}
             <ul className="grid grid-cols-1 gap-3.5">
-              {horas.map(({ hora, personas }) => {
-                const parte = rec.cupo ? personas / rec.cupo : 0;
+              {horas.map(({ hora, n }) => {
+                const parte = tope ? n / tope : 0;
                 return (
                   <li key={hora} className="grid grid-cols-[4.25rem_1fr_auto] items-center gap-3 tabular-nums">
                     <span>{hora12(`${String(hora).padStart(2, "0")}:00`)}</span>
-                    {rec.cupo ? <span aria-hidden className="h-4 overflow-hidden rounded bg-niebla"><span className={`block h-full rounded-r ${parte >= 0.85 ? "bg-acento" : "bg-oscuro"}`} style={{ width: `${Math.min(100, parte * 100)}%` }} /></span> : <span />}
-                    <span className="text-right">{rec.cupo ? `${personas} de ${rec.cupo}` : personasDe(personas)}</span>
+                    {tope ? <span aria-hidden className="h-4 overflow-hidden rounded bg-niebla"><span className={`block h-full rounded-r ${parte >= 0.85 ? "bg-acento" : "bg-oscuro"}`} style={{ width: `${Math.min(100, parte * 100)}%` }} /></span> : <span />}
+                    <span className="text-right">{tope ? `${n} de ${tope}` : personasDe(n)}</span>
                   </li>
                 );
               })}
             </ul>
-            {!!rec.cupo && horas.length > 0 && <p className="mt-4 leading-snug text-suave">La página deja de ofrecer una hora cuando se llena.</p>}
+            {!!tope && horas.length > 0 && <p className="mt-4 leading-snug text-suave">La página deja de ofrecer una hora cuando {rec.por_mesas ? "no hay mesa donde quepa el grupo" : "se llena"}.</p>}
           </Bloque>
           {esHoy && (
             <Bloque titulo="Esperan mesa">
@@ -152,7 +178,7 @@ export function ParteRecepcion({ recepcion: rec, local, mostrador }: { recepcion
       <HojaEspera key={`e${key}`} {...resto} abierta={ve("espera")} />
       {reserva && <HojaReserva key={`v${key}`} {...resto} abierta={ve("ver")} reserva={reserva} esHoy={esHoy} onMover={(a) => { cerrar(); void mover(reserva, a); }} onMesa={() => abrir({ hoja: "mesa", id: reserva.id })} />}
       {reserva && <HojaDarMesa key={`m${key}`} {...resto} abierta={ve("mesa")} reserva={reserva} esHoy={esHoy} />}
-      {reserva && <HojaSentar key={`s${key}`} {...resto} abierta={ve("llego")} quien={reserva} sugerida={reserva.mesa_id} yaEspera={reserva.espera !== null} onElegir={(m) => mostrador.hacer("recepcion_llego", { p_reserva: reserva.id, p_mesa: m })} />}
+      {reserva && <HojaSentar key={`s${key}`} {...resto} abierta={ve("llego")} quien={reserva} sugerida={reserva.mesa_id} reservaId={reserva.id} yaEspera={reserva.espera !== null} onElegir={(m) => mostrador.hacer("recepcion_llego", { p_reserva: reserva.id, p_mesa: m })} />}
       {espera && <HojaSentar key={`l${key}`} {...resto} abierta={ve("sentar")} quien={espera} sugerida={null} yaEspera onElegir={(m) => mostrador.hacer("recepcion_sentar", { p_espera: espera.id, p_mesa: m })} onSeFue={() => mostrador.hacer("recepcion_sentar", { p_espera: espera.id, p_mesa: null })} />}
     </>
   );

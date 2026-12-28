@@ -36,6 +36,12 @@ describe("ventas de ejemplo", () => {
     expect(e.caja.turno).toMatchObject({ efectivo: 0, tarjeta: 0 });
   }, 60_000);
 
+  test("cada reservación de ejemplo tiene mesa donde cabe y ninguna se encima", async () => {
+    await db.exec(guion);
+    expect(await uno(`select count(*)::int n from reservaciones r left join mesas m on m.id = r.mesa_id where r.estado in ('pendiente', 'confirmada')
+      and (m.id is null or m.asientos < r.personas or not m.reservable or not privado.mesa_libre(m.id, r.fecha + r.hora, r.id))`)).toEqual({ n: 0 });
+  }, 60_000);
+
   test("en un negocio que no es demo no crea nada", async () => {
     await db.exec(guion.slice(0, guion.indexOf("-- PARTE 2")));
     await db.exec("update negocio set es_demo = false, pago_anticipado = false, anticipo_por_persona = 0");

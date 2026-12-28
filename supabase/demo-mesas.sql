@@ -1,8 +1,15 @@
--- Ejemplos para la cuenta por mesa. Se corre después de la migración 20261226000000 y de demo-menu-ampliado.sql.
+-- Ejemplos para la cuenta por mesa. Se corre después de la migración 20261230000000 y de demo-menu-ampliado.sql.
 -- Se puede repetir, por ejemplo el día del demo: deja lista una reservación de hoy y la mesa 7 con gente.
 
 insert into public.wifi_clientes (red, clave) values ('Siete Sahuaros Clientes', 'mezquite2027')
 on conflict (id) do nothing;
+
+-- Asientos y zona de las 8 mesas. La 1 y la 2 quedan para quien llega sin reservación.
+update public.mesas m set asientos = v.asientos, zona = n.zonas_reserva[least(v.zona, cardinality(n.zonas_reserva))], reservable = v.numero > 2
+from (values (1, 2, 2), (2, 4, 2), (3, 4, 2), (4, 4, 2), (5, 6, 2), (6, 10, 2), (7, 6, 1), (8, 8, 1)) v(numero, asientos, zona), public.negocio n
+where n.es_demo and m.numero = v.numero and m.asientos is null;
+-- Las reservaciones que ya estaban reciben su mesa.
+select privado.acomodar();
 
 -- Reservación de hoy: su folio sale al final. Teléfono terminado en 0005, anticipo de $400.
 insert into public.reservaciones (cliente_nombre, cliente_telefono, personas, fecha, hora, zona, aviso_version, clave_cliente, estado, anticipo, pago)

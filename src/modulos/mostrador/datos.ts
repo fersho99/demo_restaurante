@@ -14,8 +14,13 @@ export type Reserva = {
   tarde: number;
 };
 export type EnEspera = { id: string; nombre: string; telefono: string | null; personas: number; espera: number };
-export type MesaSala = { id: number; numero: number; nombre: string | null; ocupada: boolean; apartada: string | null };
-export type Recepcion = { hoy: string; cupo: number | null; reservas: Reserva[]; lista: EnEspera[]; mesas: MesaSala[] };
+export type MesaSala = {
+  id: number; numero: number; nombre: string | null; ocupada: boolean; asientos: number | null; zona: string | null; reservable: boolean;
+  /** Si está ocupada, hasta cuándo se cuenta con ella ocupada: AAAA-MM-DDTHH:MM. */
+  hasta: string | null;
+};
+/** `por_mesas`: las mesas ya tienen asientos y cada reservación aparta una. `dura`: minutos que se aparta; 0 es todo el turno. */
+export type Recepcion = { hoy: string; cupo: number | null; por_mesas: boolean; dura: number; reservas: Reserva[]; lista: EnEspera[]; mesas: MesaSala[] };
 
 export type PideCobro = { id: number; quien: string | null; importe: number; forma: FormaPago; paga_con: number | null };
 export type CuentaCaja = { id: string; mesa: number; mesero: string | null; minutos: number; total: number; anticipo: number; cobrado: number; saldo: number; piden: PideCobro[] };

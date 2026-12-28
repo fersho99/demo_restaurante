@@ -39,7 +39,7 @@ const MENSAJES: Record<string, string> = {
 };
 /** `libres`: cuántas personas caben todavía a esa hora. */
 export function sinLugar(libres: number): FalloReserva {
-  const mensaje = libres > 0 ? `A esa hora solo ${libres === 1 ? "cabe 1 persona" : `caben ${libres} personas`} más. Elige otra.` : "Esa hora se acaba de llenar. Elige otra.";
+  const mensaje = libres > 0 ? `A esa hora solo hay lugar para ${libres === 1 ? "1 persona" : `${libres} personas`}. Elige otra o llámanos.` : "Esa hora se acaba de llenar. Elige otra.";
   return { ok: false, mensaje, campos: { hora: mensaje } };
 }
 export const falloReserva = (codigo: string): FalloReserva => ({
@@ -48,4 +48,4 @@ export const falloReserva = (codigo: string): FalloReserva => ({
 });
 
 export const mensajeReserva = (r: ReservaHecha, negocio: string) =>
-  [`Hola, ${negocio}. Quiero confirmar mi reservación ${r.folio}.`, `A nombre de ${r.nombre}`, textoPersonas(r.personas), `${fechaLarga(r.fecha)}, ${hora12(r.hora)}`, r.zona, ...(r.anticipo ? [`Anticipo: ${pesos(r.anticipo)} (pago simulado)`] : [])].join("\n");
+  [`Hola, ${negocio}. Quiero confirmar mi reservación ${r.folio}.`, `A nombre de ${r.nombre}`, textoPersonas(r.personas), `${fechaLarga(r.fecha)}, ${hora12(r.hora)}`, `Zona preferida: ${r.zona}`, ...(r.anticipo ? [`Anticipo: ${pesos(r.anticipo)} (pago simulado)`] : [])].join("\n");

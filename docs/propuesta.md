@@ -215,7 +215,8 @@ Migración `20261223000000_reservaciones.sql`. La web llama a `crear_reservacion
 - `personas` es la cantidad exacta: de 1 a 20 en la página y hasta 100 desde recepción (antes, 8 significaba "8 o más").
 - El encargado puede editar en `negocio`: `acepta_reservaciones` (en falso se oculta la sección), `zonas_reserva` (de una a cuatro) y `reserva_texto`.
 - Se puede reservar desde hoy hasta 90 días, dentro del horario. La página ofrece cada media hora, hasta una hora antes de cerrar.
-- Desde la migración `20261229000000`, `negocio.cupo_por_hora` limita cuántas personas llegan por hora. El restaurante sigue confirmando cada una.
+- Desde la migración `20261230000000`, cada reservación aparta una mesa (`reservaciones.mesa_id`): la más chica donde cabe el grupo. `mesas.asientos`, `mesas.zona` y `mesas.reservable` los edita el dueño en `/panel`, y `negocio.reserva_minutos` es cuánto se aparta. Una cuenta abierta cuenta como mesa ocupada aunque pase de ese tiempo. El restaurante sigue confirmando cada reservación.
+- Sin asientos registrados se usa `negocio.cupo_por_hora`, que limita cuántas personas llegan por hora.
 - **Anticipo** (migración `20261225000000_anticipo_reservaciones.sql`): con `negocio.anticipo_por_persona` mayor a cero, la reservación solo se guarda si el pago simulado pasa. El encargado edita ese monto y `anticipo_texto` (condiciones); solo funciona con `es_demo`.
 - **Para el tablero:** mostrar `reservaciones.anticipo` y `pago` para descontarlo de la cuenta. El personal no puede cambiarlos.
 - Errores: `reservas_pausadas`, `aviso_no_aceptado`, `zona_invalida`, `fecha_invalida`, `cerrado`, `demasiadas_reservas`, `datos_invalidos`, `anticipo_requerido` (el detalle trae el total).

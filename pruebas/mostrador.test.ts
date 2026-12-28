@@ -78,7 +78,7 @@ describe("quién entra", () => {
     for (const q of ["encargado", "mostrador", "caja", "ajeno"] as const) expect((await como(q, "select panel_estado()")).error).toBe("sin_permiso");
   });
   it("el público no llega a nada, ni el personal directo a las tablas nuevas", async () => {
-    for (const f of ["mostrador_estado()", "panel_estado()", "cupo_reservas()"]) {
+    for (const f of ["mostrador_estado()", "panel_estado()", "horas_reserva(current_date)"]) {
       await db.exec("set role anon");
       await expect(db.exec(`select ${f}`)).rejects.toThrow(/permission denied/);
       await db.exec("reset role");
@@ -90,7 +90,8 @@ describe("quién entra", () => {
   });
 });
 
-describe("cupo", () => {
+describe("cupo, mientras las mesas no tengan asientos", () => {
+  beforeAll(() => db.exec("update mesas set asientos = null"));
   const enWeb = async (datos: object) => {
     await db.exec("set role service_role");
     try {
@@ -111,10 +112,9 @@ describe("cupo", () => {
     expect(await enWeb({ hora: "13:00" })).toMatchObject({ r: {} });
     expect(await enWeb({ hora: "14:00" })).toMatchObject({ r: {} });
     await db.exec("set role service_role");
-    const { r } = (await db.query<{ r: object[] }>("select cupo_reservas() r")).rows[0]!;
+    const { r } = (await db.query<{ r: object }>(`select horas_reserva('${await fecha(20)}') r`)).rows[0]!;
     await db.exec("reset role");
-    expect(r).toContainEqual({ fecha: await fecha(20), hora: 13, libres: 0 });
-    expect(r).toContainEqual({ fecha: await fecha(20), hora: 14, libres: 7 });
+    expect(r).toMatchObject({ maximo: null, lugares: { "13:00": 0, "13:30": 0, "14:00": 7, "12:30": 12 } });
   });
   it("cancelar libera el lugar, y recepción puede pasarse a propósito", async () => {
     const f = await fecha(21);

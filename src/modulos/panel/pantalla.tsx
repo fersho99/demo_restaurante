@@ -1,13 +1,14 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { pesos } from "@/lib/formato";
 import { usePantalla } from "@/modulos/personal/usar-pantalla";
 import { fechaLarga } from "@/modulos/reservas/horas";
 import { hora12 } from "@/modulos/sucursal/horario";
-import { salirPanel } from "./acciones";
+import { hacer, salirPanel } from "./acciones";
 import { type Barra, Barras } from "./barras";
 import { type Ahora, type EstadoPanel, type MeseroVenta, paraContador, type Rango } from "./datos";
+import { type Hacer, Mesas } from "./mesas";
 
 const NOMBRES = ["Hoy", "7 días", "4 semanas"];
 const ENLACE = "min-h-11 underline underline-offset-5";
@@ -18,8 +19,10 @@ const diaDe = (fecha: string, estilo: "long" | "short") => new Intl.DateTimeForm
 const varios = (n: number, uno: string, muchos: string) => `${n} ${n === 1 ? uno : muchos}`;
 
 export function Pantalla({ negocio, inicial, onSalir }: { negocio: string; inicial: EstadoPanel | null; onSalir: (motivo?: string) => void }) {
-  const { estado, falla, sinConexion } = usePantalla({ zona: "panel", inicial, alSalir: onSalir, cada: 60_000 });
+  const { estado, falla, sinConexion, ocupado, mandar } = usePantalla({ zona: "panel", inicial, alSalir: onSalir, cada: 60_000 });
   const [cual, setCual] = useState(0);
+  const [vista, setVista] = useState<"ventas" | "mesas">("ventas");
+  const ejecutar = useCallback<Hacer>((a) => mandar(() => hacer(a), a.tipo === "apartar" ? (e) => ({ ...e, sala: e.sala && { ...e.sala, dura: a.minutos } }) : undefined), [mandar]);
 
   async function salir() {
     await salirPanel().catch(() => {});
@@ -50,13 +53,20 @@ export function Pantalla({ negocio, inicial, onSalir }: { negocio: string; inici
       <main className="mx-auto w-full max-w-[1320px] px-4 pt-5 pb-14 md:px-8">
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <p className="leading-snug"><strong>{negocio}</strong>, {fechaLarga(estado.hoy)}, {hora12(estado.hora)}{estado.ejemplos && <span className="block font-semibold text-acento-fuerte">Incluye ventas de ejemplo</span>}</p>
-          <div className="flex flex-wrap gap-2.5 max-sm:w-full">
+          {estado.sala && (
+            <div role="group" aria-label="Qué ver" className="grid grid-cols-2 gap-1 rounded-xl bg-white p-1 shadow-suave max-sm:w-full">
+              {(["ventas", "mesas"] as const).map((v) => <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)} className="min-h-11 rounded-lg px-6 font-semibold text-suave aria-pressed:bg-oscuro aria-pressed:text-white">{v === "ventas" ? "Ventas" : "Mesas"}</button>)}
+            </div>
+          )}
+        </header>
+
+        {vista === "mesas" && estado.sala ? <Mesas sala={estado.sala} ocupado={ocupado} hacer={ejecutar} /> : <>
+          <div className="mt-5 flex flex-wrap justify-between gap-2.5">
             <div role="group" aria-label="Periodo" className="grid grid-cols-3 gap-2.5 max-sm:w-full">
               {NOMBRES.map((n, i) => <button key={n} type="button" aria-pressed={cual === i} onClick={() => setCual(i)} className={`${BOTON} whitespace-nowrap aria-pressed:bg-oscuro aria-pressed:text-white`}>{n}</button>)}
             </div>
             <button type="button" onClick={descargar} className={`${BOTON} max-sm:w-full`}>Descargar para el contador</button>
           </div>
-        </header>
 
         <div className="mt-8 grid grid-cols-1 items-start gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
           <Venta rango={r} hoy={estado.hoy} abiertas={estado.ahora.abiertas} />
@@ -82,8 +92,10 @@ export function Pantalla({ negocio, inicial, onSalir }: { negocio: string; inici
           </div>
         </div>
 
+        </>}
+
         <div className="mt-14 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 text-suave">
-          <p>Se actualiza cada minuto. Las ventas cuentan lo que ya se pidió, menos lo cancelado.</p>
+          <p>{vista === "ventas" && "Se actualiza cada minuto. Las ventas cuentan lo que ya se pidió, menos lo cancelado."}</p>
           <p>{estado.yo.nombre}, <button type="button" onClick={salir} className={ENLACE}>salir</button></p>
         </div>
       </main>

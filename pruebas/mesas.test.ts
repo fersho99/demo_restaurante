@@ -85,7 +85,7 @@ describe("quién puede qué", () => {
     await db.exec("set role anon");
     const { rows } = await db.query<object>("select * from mesas");
     await db.exec("reset role");
-    expect(Object.keys(rows[0]!).sort()).toEqual(["activa", "id", "nombre", "numero"]);
+    expect(Object.keys(rows[0]!).sort()).toEqual(["activa", "asientos", "id", "nombre", "numero", "reservable", "zona"]);
   });
   it.each(["mesa_codigos", "wifi_clientes", "cuentas", "comensales", "solicitudes", "cuenta_cobros", "mesero_mesas"])("el público no lee %s y una cuenta ajena no ve nada", async (tabla) => {
     await expect(db.exec(`set role anon; select * from ${tabla}`)).rejects.toThrow(/permission denied/);

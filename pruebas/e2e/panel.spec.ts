@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page } from "@playwright/test";
-import { cabeEnPantalla, test } from "./apoyo";
+import { cabeEnPantalla, sql, test } from "./apoyo";
 
 async function entrar(page: Page, quien: string) {
   await page.goto("/panel");
@@ -41,4 +41,39 @@ test("las ventas, quién atendió y el archivo del contador", async ({ page }, i
   const [, mesas, llevar, total] = filas[5]!.split(",").map(Number) as [number, number, number, number];
   expect(total).toBeCloseTo(mesas + llevar, 2);
   expect(filas.at(-1)).toBe("Incluye ventas de ejemplo");
+});
+
+test("el dueño agrega una mesa, la corrige y la desactiva", async ({ page }, info) => {
+  const numero = String(1000 + Math.floor(Math.random() * 8999));
+  await entrar(page, "dueno");
+  await page.getByRole("button", { name: "Mesas", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /^Caben \d+ personas$/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "3 horas" })).toBeChecked();
+  await expect(page.getByText("a las 5 p.m.")).toBeVisible();
+  await cabeEnPantalla(page, "main");
+  await page.screenshot({ path: `test-results/panel-mesas-${info.project.name}.png`, fullPage: true });
+
+  await page.getByRole("button", { name: "Agregar una mesa" }).click();
+  const hoja = page.getByRole("dialog");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(hoja.getByText("¿Cuántos caben?")).toBeVisible();
+  await hoja.getByLabel("Número").fill("3");
+  await hoja.getByLabel("Asientos").fill("5");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(hoja.getByRole("alert")).toContainText("Ya hay una mesa con ese número");
+  await hoja.getByLabel("Número").fill(numero);
+  await hoja.getByLabel(/Se puede reservar/).uncheck();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `test-results/panel-mesa-nueva-${info.project.name}.png` });
+  await cabeEnPantalla(page, "dialog[open]");
+  await hoja.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("button", { name: `Editar mesa ${numero}`, exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Asientos").fill("6");
+  await page.getByRole("dialog").getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect.poll(async () => (await sql(`select asientos, reservable, activa from mesas where numero = ${numero}`))[0]).toEqual({ asientos: 6, reservable: false, activa: true });
+  await page.getByRole("button", { name: `Editar mesa ${numero}`, exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Desactivar esta mesa" }).click();
+  await expect(page.getByRole("region", { name: "Desactivadas" }).getByRole("button", { name: `Editar mesa ${numero}`, exact: true })).toBeVisible();
 });

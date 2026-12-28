@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { limpiarLinea } from "@/lib/texto";
 import { crearFallo, type Resultado } from "@/modulos/personal/resultado";
 
 type Cuenta = { n: number; importe: number };
@@ -18,10 +20,37 @@ export type Ahora = {
   agotados: string[];
   corte: { quien: string | null; hora: string; fecha: string; diferencia: number; nota: string | null } | null;
 };
-export type EstadoPanel = { yo: { nombre: string }; hoy: string; hora: string; ejemplos: boolean; rangos: Rango[]; ahora: Ahora };
+export type MesaPanel = { id: number; numero: number; nombre: string | null; asientos: number | null; zona: string | null; reservable: boolean; activa: boolean };
+/** `dura`: minutos que se aparta una mesa; 0 es todo el turno. `sin_mesa`: reservaciones que no caben en ninguna libre. */
+export type Sala = { zonas: string[]; dura: number; mesas: MesaPanel[]; sin_mesa: number };
+/** `sala` falta mientras no se aplique su migración. */
+export type EstadoPanel = { yo: { nombre: string }; hoy: string; hora: string; ejemplos: boolean; rangos: Rango[]; ahora: Ahora; sala?: Sala };
 export type ResultadoPanel = Resultado<EstadoPanel>;
 
-export const falloPanel = crearFallo({ sin_permiso: "Esta pantalla es solo para el dueño." });
+export const falloPanel = crearFallo({
+  sin_permiso: "Esta pantalla es solo para el dueño.",
+  numero_repetido: "Ya hay una mesa con ese número. Revisa también las desactivadas.",
+  mesa_ocupada: "Esa mesa tiene una cuenta abierta. Ciérrala antes de desactivarla.",
+  mesa_invalida: "Esa mesa ya no existe.",
+  zona_invalida: "Esa zona ya no está disponible. Recarga la página.",
+});
+
+export const DURACIONES = [{ minutos: 120, texto: "2 horas" }, { minutos: 180, texto: "3 horas" }, { minutos: 240, texto: "4 horas" }, { minutos: 0, texto: "Todo el turno" }];
+
+export const esquemaMesa = z.object({
+  id: z.number().int().positive().nullable(),
+  numero: z.number().int().min(1, "Escribe el número.").max(9999, "Máximo 9999."),
+  nombre: z.string().max(80).transform(limpiarLinea).pipe(z.string().max(40, "Máximo 40 caracteres.")),
+  asientos: z.number().int().min(1, "¿Cuántos caben?").max(60, "Máximo 60."),
+  zona: z.string().min(1, "Elige una zona.").max(40),
+  reservable: z.boolean(),
+  activa: z.boolean(),
+});
+export const esquemaAccion = z.discriminatedUnion("tipo", [
+  z.object({ tipo: z.literal("mesa"), datos: esquemaMesa }),
+  z.object({ tipo: z.literal("apartar"), minutos: z.literal(DURACIONES.map((d) => d.minutos)) }),
+]);
+export type Accion = z.input<typeof esquemaAccion>;
 
 /** Una celda de Excel que empieza con estos signos se ejecuta como fórmula. */
 const celda = (v: string | number) => {

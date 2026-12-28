@@ -10,6 +10,7 @@ import { ParteCaja } from "./caja";
 import type { Datos, EstadoMostrador, Funcion, ResultadoMostrador } from "./datos";
 import { ENLACE, SUAVE } from "./piezas";
 import { ParteRecepcion } from "./recepcion";
+import { seAlargan } from "./sala";
 
 export type Local = { negocio: string; zonas: string[]; zonaHoraria: string; horarios: Horario[] };
 export type Aviso = { texto: string; deshacer?: () => void; enlace?: { texto: string; href: string } };
@@ -27,7 +28,8 @@ export function Pantalla({ local, inicial, onSalir }: { local: Local; inicial: E
   const [opciones, setOpciones] = useState(false);
   const suena = useSonido("mostrador");
   const nuevas = estado?.recepcion?.reservas.filter((r) => r.estado === "pendiente") ?? [];
-  useAlertas("mostrador", "Mostrador", nuevas.map((r) => r.id));
+  const alargadas = estado?.recepcion ? seAlargan(estado.recepcion) : [];
+  useAlertas("mostrador", "Mostrador", [...nuevas.map((r) => r.id), ...alargadas.map((a) => `mesa-${a.reserva.id}`)]);
 
   useEffect(() => {
     if (!aviso) return;
@@ -67,7 +69,7 @@ export function Pantalla({ local, inicial, onSalir }: { local: Local; inicial: E
       {sinConexion && <p role="alert" className="sticky top-0 z-20 bg-error px-4 py-3 text-center text-lg font-semibold text-white">Sin conexión. Lo que ves puede haber cambiado.</p>}
       <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 md:px-7">
         <div className="flex items-center justify-between gap-4 pt-4">
-          {ambas ? <div className="grid grid-cols-2 gap-1 rounded-xl bg-white p-1">{pestana("recepcion", "Recepción", nuevas.length)}{pestana("caja", "Caja", piden)}</div> : <p className="font-semibold">{local.negocio}</p>}
+          {ambas ? <div className="grid grid-cols-2 gap-1 rounded-xl bg-white p-1">{pestana("recepcion", "Recepción", nuevas.length + alargadas.length)}{pestana("caja", "Caja", piden)}</div> : <p className="font-semibold">{local.negocio}</p>}
           {cuenta}
         </div>
         {parte === "recepcion" ? <ParteRecepcion recepcion={recepcion!} local={local} mostrador={mostrador} /> : <ParteCaja caja={caja!} encargado={yo.encargado} mostrador={mostrador} />}

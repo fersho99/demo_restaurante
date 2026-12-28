@@ -146,16 +146,14 @@ begin
     case when r.origen = 'web' then r.personas * 100 else 0 end, case when r.origen = 'web' then 'simulado'::public.estado_pago end, r.origen, r.nota,
     case when d.paso and r.nombre <> 'Rosa' then d.momento end, true
   from (values
-    ('Rosa', 2, '10:00', 0, 'confirmada', 'web', null), ('Pilar', 5, '13:30', 1, 'confirmada', 'telefono', 'Silla para bebé'), ('Julián', 4, '14:30', 0, 'confirmada', 'web', null),
-    ('Teresa', 3, '15:00', 1, 'confirmada', 'web', null), ('Marcela', 6, '20:00', 0, 'pendiente', 'web', null), ('Ignacio', 12, '20:30', 1, 'pendiente', 'web', null),
-    ('Octavio', 8, '20:00', 0, 'confirmada', 'telefono', 'Es cumpleaños'), ('Norma', 8, '20:30', 1, 'confirmada', 'web', null), ('Rubén', 9, '19:00', 0, 'confirmada', 'web', null),
-    ('Elisa', 4, '19:30', 1, 'confirmada', 'web', null), ('Hugo', 2, '21:00', 0, 'confirmada', 'web', null)
+    ('Rosa', 2, '10:00', 0, 'confirmada', 'web', null), ('Ignacio', 3, '12:00', 1, 'pendiente', 'web', null), ('Pilar', 5, '13:30', 1, 'confirmada', 'telefono', 'Silla para bebé'),
+    ('Norma', 8, '14:00', 0, 'confirmada', 'web', null), ('Julián', 4, '14:30', 0, 'confirmada', 'web', null), ('Teresa', 3, '15:00', 1, 'confirmada', 'web', null),
+    ('Rubén', 10, '19:00', 1, 'confirmada', 'web', null), ('Elisa', 4, '19:30', 1, 'confirmada', 'web', null), ('Marcela', 6, '20:00', 1, 'pendiente', 'web', null),
+    ('Octavio', 8, '20:00', 0, 'confirmada', 'telefono', 'Es cumpleaños')
   ) r(nombre, personas, hora, zona, estado, origen, nota)
   cross join lateral (select f.fecha, (f.fecha + r.hora::time) at time zone n.zona_horaria as momento, (f.fecha + r.hora::time) at time zone n.zona_horaria < now() as paso
     from (values (v_hoy), (v_hoy + 1)) f(fecha)) d
   where exists (select 1 from public.horarios h where h.dia = extract(dow from d.fecha) and r.hora::time >= h.abre and r.hora::time < h.cierra);
-
-  update public.negocio set cupo_por_hora = 40 where es_demo and cupo_por_hora is null;
 end;
 $$;
 

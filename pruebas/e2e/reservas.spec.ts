@@ -75,3 +75,22 @@ test("si se cae la conexión conserva lo escrito y no reserva dos veces", async 
   await expect(page.getByRole("heading", { name: "Recibimos tu reservación" })).toBeVisible();
   expect(await sql(`select 1 from reservaciones where cliente_nombre = '${nombre}'`)).toHaveLength(1);
 });
+
+test("solo ofrece las horas con mesa donde cabe el grupo", async ({ page, request }, info) => {
+  const dia = dentroDe(info.project.name === "celular" ? 40 : 41);
+  // Se apartan todas las mesas de 6 asientos o más, a las 2 p.m.
+  await sql(`insert into reservaciones (cliente_nombre, cliente_telefono, personas, fecha, hora, zona, aviso_version, clave_cliente, estado)
+    select 'Grupo', '${telefono()}', asientos, '${dia}', '14:00', 'Terraza', 'p', gen_random_uuid(), 'confirmada' from mesas where activa and reservable and asientos >= 6 order by asientos desc`);
+  expect((await request.get("/api/reservas?fecha=ayer")).status()).toBe(400);
+  await page.goto("/");
+  const f = page.getByRole("form", { name: "Reservar mesa" });
+  await f.getByLabel("Personas").selectOption("5");
+  await f.getByLabel("Fecha").fill(dia);
+  const hora = (h: string) => f.getByLabel("Hora").locator(`option[value="${h}"]`);
+  await expect(hora("14:30")).toHaveText(/solo hasta 4$/);
+  await expect(hora("14:30")).toBeDisabled();
+  await expect(hora("10:30")).toBeEnabled();
+  await expect(f.getByText("¿Son más de 10?")).toBeVisible();
+  await f.getByLabel("Personas").selectOption("4");
+  await expect(hora("14:30")).toBeEnabled();
+});
