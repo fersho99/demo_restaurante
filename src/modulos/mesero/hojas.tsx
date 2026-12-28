@@ -5,11 +5,12 @@ import { importe as multiplicar, pesos, sumar } from "@/lib/formato";
 import type { EstadoPlatillo, Platillo } from "@/modulos/menu/tipos";
 import type { FormaPago } from "@/modulos/mesa/datos";
 import { nuevaClave } from "@/modulos/pedido/carrito";
+import { cambiarSonido, useSonido } from "@/modulos/personal/sonido";
 import { Boton } from "@/ui/boton";
 import { Cantidad, Signo } from "@/ui/cantidad";
 import { atributos, Campo, Falla, Hoja } from "@/ui/hoja";
 import type { Aviso, CobroHecho, CuentaMesa, EstadoMesero, MesaMesero } from "./datos";
-import { cambiarSonido, type Mesero, useSonido } from "./usar-mesero";
+import type { Mesero } from "./usar-mesero";
 
 export type ProductoMesero = Pick<Platillo, "id" | "nombre" | "disponible" | "precio" | "categoria_nombre">;
 type Comun = { abierta: boolean; onCerrar: () => void };
@@ -253,13 +254,13 @@ export function HojaAnular({ abierta, onCerrar, mesero, cobro }: Comun & { mesa:
 }
 
 export function HojaOpciones({ abierta, onCerrar, estado, onAsignar, onSalir }: Comun & { estado: EstadoMesero; onAsignar: () => void; onSalir: () => void }) {
-  const sonido = useSonido();
+  const sonido = useSonido("mesero");
   return (
     <Hoja abierta={abierta} titulo={estado.yo.nombre} onCerrar={onCerrar}>
       <div className="grid gap-5">
         <label className="flex min-h-11 items-center gap-3 text-lg">
-          <input type="checkbox" checked={sonido} onChange={(e) => cambiarSonido(e.target.checked)} className="size-6 accent-oscuro" />
-          Sonar cuando me llamen
+          <input type="checkbox" checked={sonido} onChange={(e) => cambiarSonido("mesero", e.target.checked)} className="size-6 accent-oscuro" />
+          Sonar cuando me llamen o algo esté listo
         </label>
         <p className="text-suave">Deja esta pantalla abierta: con el celular bloqueado no llegan los avisos.</p>
         {estado.yo.encargado && <Boton tono="oscuro" onClick={onAsignar} className="w-full">Asignar mesas</Boton>}

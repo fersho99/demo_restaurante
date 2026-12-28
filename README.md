@@ -17,7 +17,7 @@ Abre http://localhost:3000. Cada arranque empieza con la base recién creada. Pa
 
 ```
 src/app/        rutas; solo arman módulos
-src/modulos/    una carpeta por función: menu, pedido, mesa, mesero, promociones, sucursal, portada
+src/modulos/    una carpeta por función: menu, pedido, mesa, mesero, cocina, promociones, sucursal, portada
 src/ui/         piezas sin conocimiento del restaurante: botón, cantidad
 src/config/     qué incluye cada versión contratada
 src/lib/        Supabase, formato de precios, WhatsApp
@@ -28,7 +28,7 @@ pruebas/        base de datos y recorridos en navegador
 
 - Las consultas a la base viven en `consultas.ts` de cada módulo. Los pedidos se crean solo en el servidor.
 - `pedido` se usa desde su `index.ts`.
-- El tablero va en `src/app/(tablero)/`, con sus propios módulos.
+- `personal` tiene lo común de las pantallas del equipo: entrar, sesión, sonido y consulta cada pocos segundos.
 
 ## Dar de alta un restaurante
 
@@ -38,9 +38,9 @@ pruebas/        base de datos y recorridos en navegador
 4. Publica el proyecto con las variables de `.env.example`. `SUPABASE_SECRET_KEY` y `REVALIDAR_SECRETO` nunca llevan el prefijo `NEXT_PUBLIC_`.
 5. En Supabase, crea un webhook para `INSERT`, `UPDATE` y `DELETE` de `negocio`, `horarios`, `categorias`, `platillos` y `promociones`: `POST https://<sitio>/api/revalidar` con el encabezado `Authorization: Bearer <REVALIDAR_SECRETO>`.
 6. Pon el Wi-Fi para clientes en `wifi_clientes`. Sin esa fila, el botón no aparece.
-7. Da de alta al encargado y a los meseros con `supabase/agregar-personal.sql`. Entran en `https://<sitio>/mesero`.
+7. Da de alta al equipo con `supabase/agregar-personal.sql`. Los meseros entran en `https://<sitio>/mesero`, cocina en `https://<sitio>/cocina` y el encargado en las dos.
 8. Con el dominio definitivo, saca los QR de las mesas (abajo).
-9. Haz un pedido de prueba para recoger y otro desde una mesa, y confirma que llegan al tablero.
+9. Haz un pedido de prueba para recoger y otro desde una mesa, y confirma que llegan a cocina.
 
 ### QR y NFC de las mesas
 
@@ -57,6 +57,15 @@ Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 - **En el demo local**, con `npm run demo` corriendo, entra con `mesero@local.test`, `mesera@local.test` o `encargado@local.test` y la contraseña `solo-en-local`. Esas cuentas solo existen en la base en memoria.
 - **Sin la pantalla:** `supabase/operar-mesas.sql` trae cómo abrir una mesa, ver avisos, cobrar y cerrar.
 - **Para probar solo al cliente** en el demo local: `npm run mesa -- direccion 5` da la dirección de la mesa y `npm run mesa -- abrir 5` la abre. También `voy`, `atender`, `cobrar` y `cerrar`.
+
+### Pantalla de cocina
+
+- Está en `/cocina`, pensada para una tableta acostada. Suena con cada pedido nuevo y repite cada 30 segundos hasta que alguien toca "Empezar".
+- Al recargar la página, el navegador la deja muda hasta el primer toque. El botón dice "Activar sonido" mientras no pueda sonar.
+- Lo de una mesa lo entrega el mesero con "Servido". Lo de llevar y a domicilio se marca "Entregado" ahí mismo.
+- Al tocar el encabezado de un pedido se puede regresar un paso. El encargado ve además el teléfono, la dirección y el total, y puede cancelar.
+- Los pedidos de hace más de 18 horas ya no aparecen.
+- **En el demo local** entra con `cocina@local.test` o `encargado@local.test`, con la misma contraseña.
 
 ### Seguridad antes de abrir al público
 

@@ -17,6 +17,7 @@ Marca ficticia del demo: Siete Sahuaros, asador en Hermosillo.
 | `/pedido/[token]` | Confirmación con folio, estado y resumen | Enviar por WhatsApp | No | Sí |
 | `/m/[codigo]` | Cuenta de la mesa: Wi-Fi, menú, pedir, ver la cuenta, pedir ayuda y avisar cómo se va a pagar | Enviar a cocina | No | Sí |
 | `/mesero` | Personal: avisos con sonido, mesas, agregar platillos, cobrar, cambiar y cerrar. Pide cuenta | Atender el aviso | No | Sí |
+| `/cocina` | Personal: pedidos por preparar con sonido, platillos agotados y entrega de lo que no va a una mesa. Pide cuenta | Empezar o terminar un pedido | No | Sí |
 | `/aviso-de-privacidad` | Texto del aviso | Ninguna | Sí | Sí |
 
 El pedido se revisa en un panel que se abre sobre la página, con cantidades y notas por platillo. En celular, una barra inferior muestra el total mientras se elige.
@@ -83,12 +84,14 @@ erDiagram
 | Editar menú, promociones, mesas, horarios y datos del negocio | No | No | Sí |
 | Ver pedidos | Solo el suyo, con su token | Sí | Sí |
 | Cambiar el estado de un pedido | No | Sí | Sí |
+| Cancelar un pedido | No | No | Sí |
+| Marcar un platillo agotado | No | Sí | Sí |
 | Cambiar importes o borrar pedidos | No | No | No |
 | Cambiar la versión contratada | No | No | No, lo hace Onvexa |
 
 Tener cuenta no basta: el usuario debe estar en `personal` y activo.
 
-## Contrato para el tablero (Jeshua)
+## Contrato para el tablero
 
 **Estados:** `recibido`, `en_cocina`, `listo`, `entregado`, `cancelado`. La base no obliga un orden, para poder corregir un toque equivocado. El orden lo marca la interfaz.
 
@@ -157,12 +160,25 @@ Casi nada. Cada envío desde una mesa entra a `pedidos` como siempre, con `tipo_
 - **`pedidos.cuenta_id` y `comensal_id`:** una mesa puede mandar varios pedidos a la misma cuenta. Para agruparlos, usa `cuenta_id`, no la mesa. `cliente_nombre` trae quién lo pidió.
 - **`pedido_partidas.compartida`:** el platillo es para toda la mesa. Conviene mostrarlo.
 - **El cliente ve cada cambio de `estado`:** `en_cocina` aparece como "Preparándose", `listo` como "Listo para servir" y `entregado` como "En tu mesa".
-- **Cancelar** un pedido lo quita de la cuenta y corrige los cobros que estén pendientes.
+- **Cancelar** solo puede hacerlo el encargado. Lo quita de la cuenta y corrige los cobros que estén pendientes.
 - En una mesa, `pago` queda como `al_recibir`: el cobro se registra en `cuenta_cobros`, no en el pedido.
 - **El mesero también manda pedidos:** entran igual, con `cuenta_id`. Sin `comensal_id` son para toda la mesa, y `cliente_nombre` dice "Mesa 5".
 - **Si cambian de mesa,** se actualiza `mesa_id` en los pedidos que faltan servir. Conviene escuchar ese cambio.
 - **`listo` le avisa al mesero** que pase por él. Al tocar "Servido", el pedido queda como `entregado`.
 - **Rol nuevo `mesero` en `personal`:** ve pedidos y puede cambiar su estado, igual que cocina. No edita el menú.
+
+### Pantalla de cocina (28 de diciembre)
+
+Migración `20261228000000_pantalla_cocina.sql`. Código en `src/modulos/cocina/`. Se llaman con la sesión de la persona; la base revisa que sea `cocina` o `encargado` activo.
+
+| Función | Qué hace |
+|---|---|
+| `cocina_estado()` | Pedidos por preparar o entregar y platillos del menú. Teléfono, dirección y total solo van al encargado |
+| `cocina_avanzar(p_pedido, p_de, p_a)` | Mueve un pedido un paso, hacia adelante o hacia atrás. `p_de` evita que dos tabletas lo muevan dos veces |
+| `cocina_tachar(p_partida, p_hecha)` | Tacha un platillo mientras se prepara. No cambia el estado |
+| `cocina_disponible(p_platillo, p_disponible)` | Marca agotado o disponible. Es lo único del menú que cocina puede cambiar |
+
+**Errores:** `sin_permiso`, `solo_encargado`, `pedido_invalido`, `pedido_cambio`, `lo_lleva_mesero`, `cuenta_cerrada`, `platillo_no_existe`, `datos_invalidos`.
 
 ### Quién puede hacer qué
 
@@ -182,7 +198,7 @@ Las tablas de cuentas no se escriben directo: solo cambian con las funciones. La
 ## Seguridad
 
 - **Mesas:** el código tiene 80 bits al azar y no aparece en ninguna consulta pública. Cada celular guarda una llave que la página no puede leer; la base solo conserva su huella. Al cerrar la cuenta, la llave deja de servir. Una reservación se puede intentar 5 veces por cuenta.
-- **Mesero:** la sesión va en dos cookies que la página no puede leer y que solo viajan a `/mesero`. Dura 16 horas. El servidor llama a la base con la sesión del mesero, nunca con la clave secreta. Quitarle el acceso en `personal` surte efecto al momento.
+- **Mesero y cocina:** la sesión va en dos cookies que la página no puede leer y que solo viajan a su pantalla, `/mesero` o `/cocina`. Dura 16 horas. El servidor llama a la base con la sesión de la persona, nunca con la clave secreta. Quitarle el acceso en `personal` surte efecto al momento.
 - **Pedidos masivos:** en 10 minutos se aceptan hasta 3 por teléfono, 10 por mesa y 20 por conexión. Ese último es alto porque los clientes comparten el Wi-Fi del local. No se guarda la IP, solo una huella cifrada que se borra al recibir pedidos del día siguiente.
 - **Datos del cliente:** se validan en el servidor y otra vez en la base. Se quitan caracteres invisibles, y el nombre siempre queda en una línea.
 - **Pedidos ajenos:** solo se ven con su llave aleatoria. Esa página no se guarda en caché ni se indexa.
@@ -239,7 +255,7 @@ No usar: flechas en los botones, puntos entre palabras, etiquetas o pastillas ar
 |---|---|
 | 22 dic | Web programada y probada con la base local |
 | 23 y 24 dic | Proyecto de Supabase, primera publicación y prueba en teléfonos reales |
-| 26 al 28 dic | Envío del pedido, probado contra el tablero de Jeshua |
+| 26 al 28 dic | Envío del pedido, probado contra el tablero de cocina |
 | 29 y 30 dic | Correcciones de la prueba en teléfonos y contenido definitivo |
 | 31 dic y 2 ene | Repetir medición y accesibilidad ya publicado |
 | 3 ene | Ensayo completo y correcciones |

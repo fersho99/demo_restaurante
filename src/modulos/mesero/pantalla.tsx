@@ -2,13 +2,14 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { pesos } from "@/lib/formato";
+import { useAlertas } from "@/modulos/personal/sonido";
 import { Falla } from "@/ui/hoja";
 import { salirMesero } from "./acciones";
 import { hace, platillos, RenglonAviso } from "./avisos";
-import { type Aviso, type EstadoMesero, type MesaMesero, meToca } from "./datos";
+import { type Aviso, type EstadoMesero, type MesaMesero, meToca, porLlevar } from "./datos";
 import { DetalleMesa } from "./detalle";
 import { HojaCobrar, HojaOpciones, HojaAsignar, type ProductoMesero } from "./hojas";
-import { useAlertas, useMesero } from "./usar-mesero";
+import { useMesero } from "./usar-mesero";
 
 /** La mesa abierta va en la dirección (#mesa-5), para que Atrás regrese a la lista. */
 const oyentes = new Set<() => void>();
@@ -32,7 +33,11 @@ type Props = { inicial: EstadoMesero | null; productos: ProductoMesero[]; onSali
 export function Pantalla({ inicial, productos, onSalir }: Props) {
   const mesero = useMesero(inicial, onSalir);
   const { estado } = mesero;
-  useAlertas(estado);
+  const suenan = estado ? [
+    ...estado.avisos.filter((a) => a.estado === "pendiente" && meToca(a, estado.mesas)).map((a) => String(a.id)),
+    ...porLlevar(estado.mesas).map(({ p }) => p.id),
+  ] : [];
+  useAlertas("mesero", "Mesas", suenan);
   const numero = useSyncExternalStore(suscribir, leer, () => 0);
   const [hoja, setHoja] = useState<"opciones" | "asignar" | "cobrar">();
   const [cobro, setCobro] = useState<Aviso>();
@@ -67,7 +72,7 @@ export function Pantalla({ inicial, productos, onSalir }: Props) {
   const visibles = conMesas && !todas ? estado.mesas.filter((m) => m.mia) : estado.mesas;
   const mios = estado.avisos.filter((a) => meToca(a, estado.mesas)).toSorted((a, b) => Number(b.estado === "pendiente") - Number(a.estado === "pendiente") || b.segundos - a.segundos);
   const ajenos = estado.avisos.filter((a) => !mios.includes(a));
-  const listos = estado.mesas.filter((m) => m.mia || !m.asignada).flatMap((m) => (m.cuenta?.pedidos ?? []).filter((p) => p.estado === "listo").map((p) => ({ m, p })));
+  const listos = porLlevar(estado.mesas);
 
   return (
     <>

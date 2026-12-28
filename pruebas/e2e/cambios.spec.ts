@@ -118,3 +118,27 @@ test("al cambiar el WhatsApp, la confirmación usa el nuevo sin esperar", async 
   await page.reload();
   await expect(enlace).toHaveAttribute("href", /526620000099/);
 });
+
+test("cocina marca algo agotado y la portada lo muestra", async ({ page, browser }) => {
+  test.setTimeout(30_000);
+  const portada = await (await browser.newContext({ baseURL: test.info().project.use.baseURL })).newPage();
+  const camotes = portada.locator("#menu li").filter({ has: portada.getByRole("heading", { name: "Camotes asados" }) });
+  await portada.goto("/");
+  await expect(camotes).not.toContainText("Agotado");
+  await page.goto("/cocina");
+  await page.getByLabel("Correo").fill("cocina@local.test");
+  await page.getByLabel("Contraseña").fill("solo-en-local");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.getByRole("button", { name: /^Se acabó algo/ }).click();
+  const hoja = page.getByRole("dialog", { name: "¿Qué se acabó?" });
+  await hoja.getByLabel("Buscar platillo").fill("camotes");
+  await hoja.getByRole("button", { name: "Se acabó, Camotes asados" }).click();
+  await expect(hoja.getByRole("region", { name: "Agotados" })).toContainText("Camotes asados");
+  await expect.poll(async () => (await sql("select disponible from platillos where slug = 'camotes-asados'"))[0]!.disponible).toBe(false);
+  await expect(async () => {
+    await portada.goto("/");
+    await expect(camotes).toContainText("Agotado", { timeout: 1500 });
+  }).toPass({ timeout: 10_000 });
+  await hoja.getByRole("button", { name: "Ya hay, Camotes asados" }).click();
+  await expect(hoja.getByRole("region", { name: "Agotados" })).toHaveCount(0);
+});

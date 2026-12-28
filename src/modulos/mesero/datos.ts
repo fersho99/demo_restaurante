@@ -2,6 +2,7 @@ import { z } from "zod";
 import { limpiarParrafo } from "@/lib/texto";
 import type { FormaPago, Motivo, PartidaCuenta } from "@/modulos/mesa/datos";
 import type { EstadoPedido } from "@/modulos/pedido/datos";
+import { crearFallo, type Resultado } from "@/modulos/personal/resultado";
 
 export type Persona = { id: string; nombre: string; debe: number };
 export type PedidoMesa = { id: string; folio: number; estado: EstadoPedido; comensal: string | null; minutos: number; partidas: PartidaCuenta[] };
@@ -32,6 +33,10 @@ export function meToca(a: Aviso, mesas: MesaMesero[]) {
   return !m || m.mia || !m.asignada || a.segundos >= ESPERA;
 }
 
+/** Lo que cocina ya terminó y me toca llevar. */
+export const porLlevar = (mesas: MesaMesero[]) =>
+  mesas.filter((m) => m.mia || !m.asignada).flatMap((m) => (m.cuenta?.pedidos ?? []).filter((p) => p.estado === "listo").map((p) => ({ m, p })));
+
 const id = z.uuid();
 const numero = z.number().int().positive();
 export const esquemas = {
@@ -59,13 +64,9 @@ export const esquemas = {
 export type Funcion = keyof typeof esquemas;
 export type Datos<F extends Funcion> = z.input<(typeof esquemas)[F]>;
 
-export type FalloMesero = { ok: false; codigo: string; mensaje: string };
-export type ResultadoMesero = { ok: true; estado?: EstadoMesero } | FalloMesero;
+export type ResultadoMesero = Resultado<EstadoMesero>;
 
-const MENSAJES: Record<string, string> = {
-  sin_sesion: "Tu sesión terminó. Vuelve a entrar.",
-  sin_permiso: "Tu cuenta no tiene acceso a esta pantalla. Pide al encargado que te agregue.",
-  solo_encargado: "Eso solo lo puede hacer el encargado.",
+export const falloMesero = crearFallo({
   mesa_invalida: "Esa mesa ya no está disponible.",
   mesa_ocupada: "Esa mesa ya tiene una cuenta abierta. Elige otra.",
   cuenta_cerrada: "Esa cuenta ya se cerró.",
@@ -78,7 +79,4 @@ const MENSAJES: Record<string, string> = {
   platillo_no_existe: "Algo del pedido ya no está en el menú. Quítalo para enviarlo.",
   precio_cambio: "Cambió un precio. Revisa el total y vuelve a enviar.",
   pedidos_pausados: "Los pedidos están en pausa. Consulta con el encargado.",
-  no_activada: "Esta pantalla todavía no está activada en la base de datos.",
-};
-export const falloMesero = (codigo: string): FalloMesero => ({ ok: false, codigo, mensaje: MENSAJES[codigo] ?? "No se pudo completar. Intenta de nuevo." });
-export const SIN_RED: FalloMesero = { ok: false, codigo: "conexion", mensaje: "No hay conexión. Intenta de nuevo; nada se va a duplicar." };
+});
