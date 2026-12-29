@@ -139,3 +139,12 @@ test("el pie da contacto y cabe en pantalla", async ({ page }) => {
   await expect(pie.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", /wa\.me/);
   await cabeEnPantalla(page, "footer");
 });
+
+test("una dirección que no existe lo dice en español y lleva al inicio", async ({ page }) => {
+  const r = await page.goto("/no-existe");
+  expect(r?.status()).toBe(404);
+  await expect(page).toHaveTitle(/Página no encontrada/);
+  await expect(page.getByRole("heading", { name: "Esta página no existe" })).toBeVisible();
+  await page.getByRole("link", { name: "Ir al inicio" }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
