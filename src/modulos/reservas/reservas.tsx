@@ -1,6 +1,6 @@
 import { pesos } from "@/lib/formato";
 import type { Negocio } from "@/modulos/sucursal/consultas";
-import { TablaHorario } from "@/modulos/sucursal/estado-horario";
+import { ProximosCierres, TablaHorario } from "@/modulos/sucursal/estado-horario";
 import { agruparHorarios, type Horario } from "@/modulos/sucursal/horario";
 import { FormularioReserva } from "./formulario";
 
@@ -15,10 +15,10 @@ export function Reservas({ negocio: n, horarios }: { negocio: Negocio; horarios:
             <p className="-mt-4 mb-9 max-w-[38ch] text-lg leading-snug text-pretty"><strong>Anticipo de {pesos(n.anticipo_por_persona)} por persona.</strong> {n.anticipo_texto}</p>
           )}
           <h3 className="mb-2 text-lg font-bold">Horario de servicio</h3>
-          <div className="text-lg"><TablaHorario grupos={agruparHorarios(horarios)} zona={n.zona_horaria} /></div>
+          <div className="text-lg"><TablaHorario grupos={agruparHorarios(horarios)} zona={n.zona_horaria} /><ProximosCierres cerrados={n.cerrados} zona={n.zona_horaria} /></div>
         </div>
         <div className="lg:pt-3">
-          <FormularioReserva negocio={n.nombre} whatsapp={n.whatsapp} telefono={n.telefono} zonas={n.zonas_reserva ?? []} zonaHoraria={n.zona_horaria} horarios={horarios} conAnticipo={!!n.anticipo_por_persona} condiciones={n.anticipo_texto ?? ""} />
+          <FormularioReserva negocio={n.nombre} whatsapp={n.whatsapp} telefono={n.telefono} zonas={n.zonas_reserva ?? []} zonaHoraria={n.zona_horaria} horarios={horarios} cerrados={n.cerrados} conAnticipo={!!n.anticipo_por_persona} condiciones={n.anticipo_texto ?? ""} />
         </div>
       </div>
     </section>

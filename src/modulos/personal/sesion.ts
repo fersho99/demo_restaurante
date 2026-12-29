@@ -3,13 +3,20 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { variable } from "@/lib/entorno";
 import { SITIO } from "@/lib/sitio";
+import type { Credenciales } from "./credenciales";
 import type { Fallo, Leido, Zona } from "./resultado";
 
 /** Un turno largo. Después hay que volver a entrar. */
 const TURNO = 60 * 60 * 16;
 
+const SIN_CONEXION: Fallo = { ok: false, codigo: "conexion", mensaje: "No pudimos conectar. Intenta de nuevo." };
+const CLAVE_RECHAZADA: Record<string, Fallo> = {
+  same_password: { ok: false, codigo: "clave_igual", mensaje: "Elige una distinta a la que te dieron." },
+  weak_password: { ok: false, codigo: "clave_debil", mensaje: "Elige una contraseña más larga y difícil de adivinar." },
+};
+
 /** Actúa como la persona que entró, nunca con la clave secreta: la base decide qué puede hacer. */
-function cliente(token?: string) {
+export function cliente(token?: string) {
   return createClient(variable("SUPABASE_URL"), variable("SUPABASE_PUBLISHABLE_KEY"), {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { headers: token ? { Authorization: `Bearer ${token}` } : {}, fetch: (url, o) => fetch(url, { ...o, cache: "no-store" }) },
@@ -70,7 +77,7 @@ export function crearSesion<E>(zona: Zona, fallo: (codigo: string) => Fallo) {
   }
 
   /** Si la base rechaza el permiso antes de su hora, se renueva y se intenta una vez más. */
-  async function conPermiso(tarea: (token: string) => Promise<Leido<E>>): Promise<Leido<E>> {
+  async function conPermiso<T extends { ok: true }>(tarea: (token: string) => Promise<T | Fallo>): Promise<T | Fallo> {
     const token = await tokenVigente();
     if (!token) return fallo("sin_sesion");
     const r = await tarea(token);
@@ -88,15 +95,27 @@ export function crearSesion<E>(zona: Zona, fallo: (codigo: string) => Fallo) {
     return traducir(error);
   });
 
-  async function iniciar(correo: string, clave: string): Promise<Leido<E>> {
-    const { data, error } = await cliente().auth.signInWithPassword({ email: correo, password: clave });
+  async function iniciar({ correo, clave, nueva }: Credenciales): Promise<Leido<E>> {
+    const c = cliente();
+    const { data, error } = await c.auth.signInWithPassword({ email: correo, password: clave });
     if (!data.session) {
       if (error?.status === 429) return { ok: false, codigo: "espera", mensaje: "Hubo muchos intentos. Espera unos minutos." };
-      if (error?.status && error.status < 500) return { ok: false, codigo: "credenciales", mensaje: "El correo o la contraseña no coinciden." };
-      return { ok: false, codigo: "conexion", mensaje: "No pudimos conectar. Intenta de nuevo." };
+      if (error?.status && error.status < 500) return { ok: false, codigo: "credenciales", mensaje: "El usuario o la contraseña no coinciden." };
+      return SIN_CONEXION;
     }
-    const r = await leerCon(data.session.access_token);
-    if (r.ok) await guardar(data.session);
+    const token = data.session.access_token;
+    const r = await leerCon(token);
+    if (!r.ok) return r;
+    const temporal = await cliente(token).rpc("clave_por_cambiar");
+    // Sin su migración, nadie tiene contraseña temporal.
+    if (temporal.error && temporal.error.code !== "PGRST202") return SIN_CONEXION;
+    if (temporal.data) {
+      if (!nueva) return fallo("clave_temporal");
+      const cambio = await c.auth.updateUser({ password: nueva });
+      if (cambio.error) return CLAVE_RECHAZADA[cambio.error.code ?? ""] ?? SIN_CONEXION;
+      await cliente(token).rpc("clave_cambiada");
+    }
+    await guardar(data.session);
     return r;
   }
 
@@ -106,5 +125,5 @@ export function crearSesion<E>(zona: Zona, fallo: (codigo: string) => Fallo) {
     if (token) await cliente().auth.admin.signOut(token, "local").catch(() => {});
   }
 
-  return { haySesion, leerCon, leerEstado, llamar, iniciar, terminar };
+  return { haySesion, leerCon, leerEstado, conPermiso, llamar, iniciar, terminar };
 }

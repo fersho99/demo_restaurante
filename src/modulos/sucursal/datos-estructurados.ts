@@ -26,6 +26,7 @@ export function datosEstructurados(n: Negocio, horarios: Horario[], menu: Platil
     },
     geo: n.latitud !== null && n.longitud !== null ? { "@type": "GeoCoordinates", latitude: n.latitud, longitude: n.longitud } : undefined,
     openingHoursSpecification: horarios.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: DIAS[h.dia], opens: h.abre.slice(0, 5), closes: h.cierra.slice(0, 5) })),
+    specialOpeningHoursSpecification: n.cerrados.length ? n.cerrados.map((f) => ({ "@type": "OpeningHoursSpecification", validFrom: f, validThrough: f, opens: "00:00", closes: "00:00" })) : undefined,
     hasMenu: {
       "@type": "Menu",
       hasMenuSection: [...Map.groupBy(menu, (p) => p.categoria_nombre)].map(([name, lista]) => ({

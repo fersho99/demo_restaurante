@@ -42,12 +42,17 @@ export type Negocio = {
   pago_anticipado?: boolean;
   color_oscuro: string;
   color_acento: string;
+  /** Días sueltos en que no abre, AAAA-MM-DD. */
+  cerrados: string[];
 };
 
 async function leerNegocio(fresco: boolean): Promise<Negocio> {
-  const { data, error } = await clientePublico({ fresco }).from("negocio").select("*").single();
+  const base = clientePublico({ fresco });
+  const [{ data, error }, cerrados] = await Promise.all([base.from("negocio").select("*").single(), base.from("dias_cerrados").select("fecha").order("fecha")]);
   if (error) throw new Error(`No se pudo leer el negocio: ${error.message}`);
-  return { ...data, portada_url: fotoPropia(data.portada_url), lugar_url: fotoPropia(data.lugar_url) };
+  // Sin su migración no hay días cerrados.
+  if (cerrados.error && !["PGRST205", "42P01"].includes(cerrados.error.code)) throw new Error(`No se pudieron leer los días cerrados: ${cerrados.error.message}`);
+  return { ...data, cerrados: cerrados.data?.map((c) => c.fecha as string) ?? [], portada_url: fotoPropia(data.portada_url), lugar_url: fotoPropia(data.lugar_url) };
 }
 
 export const obtenerNegocio = cache(() => leerNegocio(false));

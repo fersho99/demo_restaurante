@@ -69,13 +69,13 @@ describe("quién entra", () => {
     expect(JSON.stringify(await ver("caja"))).not.toContain("6620000005");
     for (const q of ["mesero", "cocina", "ajeno"] as const) expect((await como(q, "select mostrador_estado()")).error).toBe("sin_permiso");
   });
-  it("recepción no toca dinero, caja no toca reservaciones y el panel es solo del dueño", async () => {
+  it("recepción no toca dinero, caja no toca reservaciones y al panel solo entran dueño y gerente", async () => {
     const n = crypto.randomUUID();
     for (const f of [`caja_cobrar_cuenta('{}')`, `caja_cerrar_cuenta('${n}')`, `caja_cobrar_pedido('${n}', 'efectivo', '${n}', 1)`, `caja_entregar('${n}')`, "caja_abrir(0)", `caja_corte('${n}', 0, 0, '')`])
       for (const q of ["recepcion", "mesero", "cocina", "ajeno"] as const) expect((await como(q, `select ${f}`)).error, `${q} ${f}`).toBe("sin_permiso");
     for (const f of [`recepcion_mover('${n}', 'pendiente', 'confirmada')`, "recepcion_anotar('{}')", `recepcion_dar_mesa('${n}', 1)`, `recepcion_llego('${n}', 1)`, "recepcion_esperar('{}')", `recepcion_sentar('${n}', 1)`])
       for (const q of ["caja", "mesero", "cocina", "ajeno"] as const) expect((await como(q, `select ${f}`)).error, `${q} ${f}`).toBe("sin_permiso");
-    for (const q of ["encargado", "mostrador", "caja", "ajeno"] as const) expect((await como(q, "select panel_estado()")).error).toBe("sin_permiso");
+    for (const q of ["mostrador", "caja", "ajeno"] as const) expect((await como(q, "select panel_estado()")).error).toBe("sin_permiso");
   });
   it("el público no llega a nada, ni el personal directo a las tablas nuevas", async () => {
     for (const f of ["mostrador_estado()", "panel_estado()", "horas_reserva(current_date)"]) {
@@ -275,5 +275,5 @@ describe("panel", () => {
     expect(ya.cancelados.n).toBe(antes.cancelados.n + 1);
     expect(ya.anulados).toEqual({ n: 1, importe: 250 });
   });
-  it("no lleva datos de clientes", async () => expect(JSON.stringify(await panel())).not.toMatch(/66\d{8}|Prueba/));
+  it("no lleva datos de clientes", async () => expect(JSON.stringify({ ...(await panel()), pagina: null })).not.toMatch(/66\d{8}|Prueba/));
 });

@@ -26,3 +26,13 @@ it("agrupa días iguales", () => {
     "Domingo: Cerrado",
   ]);
 });
+
+it("un día cerrado se salta, pero el turno de la noche anterior termina", () => {
+  const noche = [0, 1, 2, 3, 4, 5, 6].map((dia) => ({ dia, abre: "18:00:00", cierra: "02:00:00" }));
+  const con = (iso: string, cerrados: string[]) => estadoHorario(noche, "America/Hermosillo", new Date(`${iso}-07:00`), cerrados).texto;
+  expect(con("2027-01-05T19:00:00", ["2027-01-05"])).toBe("Cerrado, abre mañana a las 6 p.m.");
+  expect(con("2027-01-05T01:00:00", ["2027-01-05"])).toBe("Abierto hasta las 2 a.m.");
+  expect(con("2027-01-06T01:00:00", ["2027-01-05"])).toBe("Cerrado, abre hoy a las 6 p.m.");
+  const vacaciones = Array.from({ length: 12 }, (_, i) => `2027-01-${String(5 + i).padStart(2, "0")}`);
+  expect(con("2027-01-05T19:00:00", vacaciones)).toBe("Cerrado, abre el domingo 17 de enero a las 6 p.m.");
+});

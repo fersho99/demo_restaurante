@@ -12,7 +12,7 @@ import { enviarReserva } from "./acciones";
 import { type FalloReserva, mensajeReserva, MAXIMO_PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
 import { fechaEn, fechaLarga, horasPara, libresEn, type LugaresDelDia, sumarDias } from "./horas";
 
-type Props = { negocio: string; whatsapp: string; telefono: string; zonas: string[]; zonaHoraria: string; horarios: Horario[]; conAnticipo: boolean; condiciones: string };
+type Props = { negocio: string; whatsapp: string; telefono: string; zonas: string[]; zonaHoraria: string; horarios: Horario[]; cerrados: string[]; conAnticipo: boolean; condiciones: string };
 
 const CAMBIO = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -8 }, transition: { duration: 0.28, ease: [0.23, 1, 0.32, 1] } } as const;
 const sinCambios = () => () => {};
@@ -32,7 +32,7 @@ export function FormularioReserva(props: Props) {
   );
 }
 
-function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condiciones, onHecha }: Props & { onHecha: (r: ReservaHecha) => void }) {
+function Formulario({ telefono, zonas, zonaHoraria, horarios, cerrados, conAnticipo, condiciones, onHecha }: Props & { onHecha: (r: ReservaHecha) => void }) {
   // La página es estática: "hoy" se sabe hasta que abre en el navegador.
   const hoy = useSyncExternalStore(sinCambios, () => fechaEn(zonaHoraria), () => "");
   const [fecha, setFecha] = useState("");
@@ -41,7 +41,7 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
   const delDia = lugares?.fecha === fecha ? lugares : undefined;
   /** Un grupo más grande que la mesa más grande se arregla por teléfono. */
   const tope = Math.min(MAXIMO_PERSONAS, lugares?.maximo ?? MAXIMO_PERSONAS);
-  const horas = fecha ? horasPara(fecha, horarios, zonaHoraria) : undefined;
+  const horas = fecha ? horasPara(fecha, horarios, zonaHoraria, undefined, cerrados) : undefined;
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<FalloReserva>();
   /** Con valor, se muestra el pago en lugar de los datos. El total lo dice la base. */
@@ -145,7 +145,7 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
         </Campo>
         <Campo nombre="hora" etiqueta="Hora" fallas={fallas}>
           <select key={horas?.join()} {...campo("hora")} defaultValue="">
-            <option value="" disabled>{!horas ? "Primero elige la fecha" : horas.length ? "Elige la hora" : "Sin horario ese día"}</option>
+            <option value="" disabled>{!horas ? "Primero elige la fecha" : horas.length ? "Elige la hora" : cerrados.includes(fecha) ? "Ese día no abrimos" : "Sin horario ese día"}</option>
             {horas?.map((h) => {
               const libres = libresEn(delDia, h);
               const llena = libres < Math.max(personas, 1);

@@ -54,7 +54,7 @@ export function Portada({ negocio: n, foto, platillos, horarios, conReservas }: 
           </h1>
           <div className="my-4 text-lg leading-snug min-[900px]:my-0">
             <p className="max-w-[32ch] min-[900px]:max-w-none">{n.descripcion}</p>
-            <p className="font-bold"><EstadoHorario horarios={horarios} zona={n.zona_horaria} /></p>
+            <p className="font-bold"><EstadoHorario horarios={horarios} zona={n.zona_horaria} cerrados={n.cerrados} /></p>
           </div>
           <div className="flex items-center gap-7">
             <Boton href="#menu" className="px-8 whitespace-nowrap">Ver el menú</Boton>

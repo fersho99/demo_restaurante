@@ -1,12 +1,11 @@
 "use client";
 
 import { type ReactNode, useCallback, useState } from "react";
-import { Entrada } from "./entrada";
-import type { Resultado } from "./resultado";
+import { type Entrar, Entrada } from "./entrada";
 
 type Props<E> = {
   negocio: string; titulo: string; dentro: boolean; inicial: E | null;
-  entrar: (correo: string, clave: string) => Promise<Resultado<E>>;
+  entrar: Entrar<E>;
   children: (inicial: E | null, alSalir: (motivo?: string) => void) => ReactNode;
 };
 

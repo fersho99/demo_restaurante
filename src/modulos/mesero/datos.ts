@@ -81,5 +81,5 @@ export const falloMesero = crearFallo({
   platillo_agotado: "Se acaba de agotar algo del pedido. Quítalo para enviarlo.",
   platillo_no_existe: "Algo del pedido ya no está en el menú. Quítalo para enviarlo.",
   precio_cambio: "Cambió un precio. Revisa el total y vuelve a enviar.",
-  pedidos_pausados: "Los pedidos están en pausa. Consulta con el encargado.",
+  pedidos_pausados: "Los pedidos están en pausa. Consulta con el gerente.",
 });

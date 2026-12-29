@@ -36,9 +36,9 @@ pruebas/        base de datos y recorridos en navegador
 2. Llena `negocio`, `horarios`, `mesas`, `categorias` y `platillos`. No ejecutes `supabase/seed.sql` en un cliente real; sirve como guía. Pon `es_demo = false`: quita el aviso de demo y permite que los buscadores la encuentren.
 3. Sube las fotos al bucket `menu`.
 4. Publica el proyecto con las variables de `.env.example`. `SUPABASE_SECRET_KEY` y `REVALIDAR_SECRETO` nunca llevan el prefijo `NEXT_PUBLIC_`.
-5. En Supabase, crea un webhook para `INSERT`, `UPDATE` y `DELETE` de `negocio`, `horarios`, `categorias`, `platillos` y `promociones`: `POST https://<sitio>/api/revalidar` con el encabezado `Authorization: Bearer <REVALIDAR_SECRETO>`.
+5. En Supabase, crea un webhook para `INSERT`, `UPDATE` y `DELETE` de `negocio`, `horarios`, `dias_cerrados`, `categorias`, `platillos` y `promociones`: `POST https://<sitio>/api/revalidar` con el encabezado `Authorization: Bearer <REVALIDAR_SECRETO>`.
 6. Pon el Wi-Fi para clientes en `wifi_clientes`. Sin esa fila, el botón no aparece.
-7. Da de alta al equipo con `supabase/agregar-personal.sql`. Los meseros entran en `/mesero`, cocina en `/cocina`, recepción y caja en `/mostrador`, y el dueño además en `/panel`. El archivo dice qué ve cada rol.
+7. Da de alta al dueño con `supabase/agregar-personal.sql`. Él da de alta a los demás desde `/panel`, en Equipo. Los meseros entran en `/mesero`, cocina en `/cocina`, recepción y caja en `/mostrador`, y el gerente en todas.
 8. Con el dominio definitivo, saca los QR de las mesas (abajo).
 9. Haz un pedido de prueba para recoger y otro desde una mesa, y confirma que llegan a cocina.
 
@@ -52,7 +52,7 @@ Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 
 ### Pantalla del mesero
 
-- Está en `/mesero`. El encargado entra ahí mismo: toca su nombre para asignar mesas, y puede anular cobros o cerrar con saldo.
+- Está en `/mesero`. El gerente entra ahí mismo: toca su nombre para asignar mesas, y puede anular cobros o cerrar con saldo.
 - Los avisos llegan con la pantalla abierta. Con el celular bloqueado no suenan.
 - **En el demo local**, con `npm run demo` corriendo, entra con `mesero@local.test`, `mesera@local.test` o `encargado@local.test` y la contraseña `solo-en-local`. Esas cuentas solo existen en la base en memoria.
 - **Sin la pantalla:** `supabase/operar-mesas.sql` trae cómo abrir una mesa, ver avisos, cobrar y cerrar.
@@ -63,7 +63,7 @@ Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 - Está en `/cocina`, pensada para una tableta acostada. Suena con cada pedido nuevo y repite cada 30 segundos hasta que alguien toca "Empezar".
 - Al recargar la página, el navegador la deja muda hasta el primer toque. El botón dice "Activar sonido" mientras no pueda sonar.
 - Lo de una mesa lo entrega el mesero con "Servido". Lo de llevar y a domicilio se marca "Entregado" ahí mismo.
-- Al tocar el encabezado de un pedido se puede regresar un paso. El encargado ve además el teléfono, la dirección y el total, y puede cancelar.
+- Al tocar el encabezado de un pedido se puede regresar un paso. El gerente ve además el teléfono, la dirección y el total, y puede cancelar.
 - Los pedidos de hace más de 18 horas ya no aparecen.
 - **En el demo local** entra con `cocina@local.test` o `encargado@local.test`, con la misma contraseña.
 
@@ -76,19 +76,23 @@ Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 - **Caja:** cobra mesas y pedidos para llevar, y al final del turno compara lo contado con lo registrado. Es control interno, no factura ni punto de venta fiscal. Un corte no se puede cambiar. **Registrar gasto** resta el efectivo que sale del cajón (gas, hielo) con su motivo y el nombre de quien lo registró; se puede anular mientras la caja siga abierta y queda en la lista. El dueño los ve en `/panel`. Requiere la migración `20270101000000_gastos_caja.sql`.
 - Cancelar una reservación con anticipo no devuelve el dinero: la pantalla recuerda hacerlo.
 
-### Panel del dueño
+### Panel del dueño y el gerente
 
-- Está en `/panel` y solo entra el rol `dueno`. Se actualiza cada minuto.
+- Está en `/panel` y se actualiza cada minuto. El dueño ve todo. El gerente (en la base, el rol `encargado`) ve Menú, Equipo y Página, pero no ventas ni mesas. Menú, Equipo y Mi página requieren la migración `20270102000000_menu_equipo_pagina.sql`.
+- **Menú:** categorías y platillos con precio, foto, lugar en la lista, agotado y oculto. Nada se borra, para conservar las ventas. Los cambios se ven en la página al momento. La foto se reduce en el navegador antes de subirla.
+- **Equipo:** se da de alta con nombre, usuario y puesto, sin necesidad de correo. La contraseña temporal se muestra una sola vez y al entrar cada quien elige la suya. Quitar el acceso surte efecto al momento y se puede devolver. Solo el dueño nombra gerentes, y nadie nombra dueños desde ahí.
+- **Mi página:** horario (hasta dos turnos por día), días cerrados, promociones, teléfono y dirección, textos, foto del lugar y Wi-Fi. Cerrar un día impide reservar, pero no cancela las reservaciones que ya había: el panel dice cuántas son.
+- La foto de portada, los colores y el dominio los cambia Onvexa.
 - Una venta cuenta desde que se pide, menos lo cancelado; por eso lo vendido y lo cobrado pueden ser distintos mientras hay mesas abiertas.
 - **Mesas:** ahí se agregan, corrigen y desactivan, con número, asientos y zona, y se elige cuánto tiempo se aparta cada una (2, 3 o 4 horas, o todo el turno). La que no se puede reservar queda para quien llega sin reservación. El QR de una mesa nueva se genera con `npm run qr`.
-- **Quién cobra las mesas:** meseros y caja, o solo caja. Con "Solo caja" el mesero no puede registrar cobros, el aviso de pago suena en `/mostrador` y el celular del cliente le dice que pase a la caja. El encargado y el dueño siempre pueden cobrar.
+- **Quién cobra las mesas:** meseros y caja, o solo caja. Con "Solo caja" el mesero no puede registrar cobros, el aviso de pago suena en `/mostrador` y el celular del cliente le dice que pase a la caja. El gerente y el dueño siempre pueden cobrar.
 - "Descargar para el contador" baja un renglón por día del periodo elegido, para abrir en Excel.
 - **Ventas de ejemplo:** `supabase/demo-ventas.sql` crea 8 semanas inventadas en un negocio demo. Se corre el mismo día del demo y se quita con su PARTE 1. Mientras existan, el panel lo avisa.
 - **En el demo local** entra con `mostrador@local.test`, `recepcion@local.test`, `caja@local.test` o `dueno@local.test`, con la misma contraseña.
 
 ### Seguridad antes de abrir al público
 
-- En Supabase, Authentication: desactiva el registro público, pide contraseñas de 12 caracteres o más y activa la verificación en dos pasos del encargado.
+- En Supabase, Authentication: desactiva el registro público, pide contraseñas de 12 caracteres o más y activa la verificación en dos pasos del dueño y del gerente.
 - Genera `REVALIDAR_SECRETO` con `node -e "console.log(crypto.randomUUID() + crypto.randomUUID())"`. Con menos de 24 caracteres, la web lo rechaza.
 - Publica solo con HTTPS y activa el límite de peticiones del hosting para `/api/` y `/pedido`.
 - Fuera de Vercel, el proxy debe sobrescribir `X-Real-IP` y `X-Forwarded-For`. Si no, el límite por conexión se puede burlar.

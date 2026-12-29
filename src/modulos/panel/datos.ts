@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sumar } from "@/lib/formato";
 import { limpiarLinea } from "@/lib/texto";
 import { crearFallo, type Resultado } from "@/modulos/personal/resultado";
+import { ACCIONES, type MenuPanel, type PaginaPanel, type Persona } from "./administrar";
 
 type Cuenta = { n: number; importe: number };
 export type Dia = { fecha: string; mesas: number; llevar: number; efectivo: number; tarjeta: number; en_linea: number };
@@ -29,16 +30,30 @@ export type MesaPanel = { id: number; numero: number; nombre: string | null; asi
 export type Sala = { zonas: string[]; dura: number; mesas: MesaPanel[]; sin_mesa: number };
 /** `mesero` falso: solo caja cobra las mesas. */
 export type QuienCobra = { mesero: boolean; hay_caja: boolean };
-/** `sala` y `cobro` faltan mientras no se apliquen sus migraciones. */
-export type EstadoPanel = { yo: { nombre: string }; hoy: string; hora: string; ejemplos: boolean; rangos: Rango[]; ahora: Ahora; sala?: Sala; cobro?: QuienCobra };
+/** Solo al dueño le llegan `ejemplos`, `rangos`, `ahora`, `sala` y `cobro`. Lo demás falta mientras no se aplique su migración. */
+export type EstadoPanel = {
+  yo: { nombre: string }; hoy: string; hora: string; ejemplos?: boolean; rangos?: Rango[]; ahora?: Ahora; sala?: Sala; cobro?: QuienCobra;
+  menu?: MenuPanel; equipo?: Persona[]; pagina?: PaginaPanel;
+};
 export type ResultadoPanel = Resultado<EstadoPanel>;
 
 export const falloPanel = crearFallo({
-  sin_permiso: "Esta pantalla es solo para el dueño.",
+  sin_permiso: "Esta pantalla es solo para el dueño y el gerente.",
   numero_repetido: "Ya hay una mesa con ese número. Revisa también las desactivadas.",
   mesa_ocupada: "Esa mesa tiene una cuenta abierta. Ciérrala antes de desactivarla.",
   mesa_invalida: "Esa mesa ya no existe.",
   zona_invalida: "Esa zona ya no está disponible. Recarga la página.",
+  datos_invalidos: "Algún dato no es válido. Revísalo y vuelve a guardar.",
+  categoria_repetida: "Ya hay una categoría con ese nombre. Revisa también las ocultas.",
+  categoria_invalida: "Esa categoría ya no existe. Elige otra.",
+  platillo_no_existe: "Ese platillo ya no existe. Elige otro.",
+  promocion_no_baja: "El precio de la promoción debe ser menor que el normal.",
+  horario_encimado: "Hay dos turnos que se enciman. Revisa las horas.",
+  sin_horario: "Deja por lo menos un día abierto. Si vas a cerrar unos días, usa Días cerrados.",
+  fecha_invalida: "Elige una fecha de hoy en adelante, máximo a un año.",
+  usuario_repetido: "Ese usuario ya existe. Prueba con otro.",
+  puesto_no_permitido: "No puedes cambiar a esa persona ni dar ese puesto.",
+  persona_invalida: "Esa persona ya no tiene acceso. Recarga la página.",
 });
 
 export const DURACIONES = [{ minutos: 120, texto: "2 horas" }, { minutos: 180, texto: "3 horas" }, { minutos: 240, texto: "4 horas" }, { minutos: 0, texto: "Todo el turno" }];
@@ -56,6 +71,7 @@ export const esquemaAccion = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("mesa"), datos: esquemaMesa }),
   z.object({ tipo: z.literal("apartar"), minutos: z.literal(DURACIONES.map((d) => d.minutos)) }),
   z.object({ tipo: z.literal("cobro"), mesero: z.boolean() }),
+  ...ACCIONES,
 ]);
 export type Accion = z.input<typeof esquemaAccion>;
 

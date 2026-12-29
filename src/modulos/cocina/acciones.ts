@@ -8,11 +8,11 @@ import { obtenerNegocioActual } from "@/modulos/sucursal/consultas";
 import { type Datos, esquemas, falloCocina, type Funcion, type ResultadoCocina } from "./datos";
 import { iniciar, llamar, terminar } from "./sesion";
 
-export async function entrar(correo: string, clave: string): Promise<ResultadoCocina> {
-  const r = credenciales.safeParse({ correo, clave });
+export async function entrar(correo: string, clave: string, nueva?: string): Promise<ResultadoCocina> {
+  const r = credenciales.safeParse({ correo, clave, nueva });
   if (!r.success) return FALTAN;
   if (!capacidades((await obtenerNegocioActual()).version).pedidos) return falloCocina("no_activada");
-  return iniciar(r.data.correo, r.data.clave);
+  return iniciar(r.data);
 }
 
 export async function salirCocina() {

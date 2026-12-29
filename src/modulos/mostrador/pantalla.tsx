@@ -13,7 +13,7 @@ import type { Datos, EstadoMostrador, Funcion, ResultadoMostrador } from "./dato
 import { ParteRecepcion } from "./recepcion";
 import { seAlargan } from "./sala";
 
-export type Local = { negocio: string; zonas: string[]; zonaHoraria: string; horarios: Horario[] };
+export type Local = { negocio: string; zonas: string[]; zonaHoraria: string; horarios: Horario[]; cerrados: string[] };
 export type Aviso = { texto: string; deshacer?: () => void; enlace?: { texto: string; href: string } };
 export type Mostrador = {
   ocupado: boolean;

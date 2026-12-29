@@ -77,7 +77,9 @@ erDiagram
 
 ### Quién puede hacer qué
 
-| | Visitante | Cocina | Encargado |
+En pantalla, el rol `encargado` se llama gerente.
+
+| | Visitante | Cocina | Gerente |
 |---|---|---|---|
 | Ver menú, horarios, mesas y promociones activas | Sí | Sí | Sí |
 | Ver lo oculto | No | Sí | Sí |
@@ -182,7 +184,7 @@ Migración `20261228000000_pantalla_cocina.sql`. Código en `src/modulos/cocina/
 
 ### Quién puede hacer qué
 
-| | Visitante | Cocina | Mesero | Encargado |
+| | Visitante | Cocina | Mesero | Gerente |
 |---|---|---|---|---|
 | Ver una cuenta | Solo con el código de su mesa, y desde la web | Sí | Sí | Sí |
 | Abrir mesa, atender avisos y registrar cobros | No | No | Sí | Sí |
@@ -194,6 +196,24 @@ Migración `20261228000000_pantalla_cocina.sql`. Código en `src/modulos/cocina/
 | Editar el Wi-Fi y asignar mesas | No | No | No | Sí |
 
 Las tablas de cuentas no se escriben directo: solo cambian con las funciones. Las que empiezan con `mesa_` son del servidor de la web; no las llames desde el tablero.
+
+## Menú, Equipo y Mi página (nuevo, 29 de diciembre)
+
+Migración `20270102000000_menu_equipo_pagina.sql`. Código en `src/modulos/panel/`. Se llaman con la sesión de la persona; la base revisa el puesto.
+
+| | Gerente | Dueño |
+|---|---|---|
+| Ver ventas, caja y mesas en `/panel` | No | Sí |
+| Editar menú, promociones, horario, días cerrados, contacto, textos y Wi-Fi | Sí | Sí |
+| Dar de alta meseros, cocina, recepción y caja | Sí | Sí |
+| Dar de alta o cambiar gerentes | No | Sí |
+| Dar de alta o cambiar dueños | No | No, lo hace Onvexa con `agregar-personal.sql` |
+
+- Funciones: `panel_guardar_categoria`, `panel_guardar_platillo`, `panel_guardar_promocion`, `panel_guardar_horario`, `panel_cerrar_dia`, `panel_guardar_contacto`, `panel_guardar_local`, `panel_guardar_wifi`, `panel_revisar_alta`, `panel_alta`, `panel_guardar_persona` y `panel_pedir_clave`.
+- **Usuario sin correo:** Supabase Auth pide uno, así que la cuenta se crea como `<usuario>@equipo.internal`, un dominio reservado que nadie puede registrar. No se envían correos.
+- **Clave secreta:** solo crea la cuenta o cambia su contraseña, y siempre después de que la base revisó a quien lo pide.
+- **Contraseña temporal:** `personal.clave_temporal` lo indica. Ninguna pantalla abre sesión hasta que la persona elige la suya.
+- **Fotos:** `POST /panel/foto`. Se revisa el tamaño y el contenido del archivo, y el almacén revisa el puesto. Las fotos que se cambian no se borran del almacén.
 
 ## Seguridad
 

@@ -30,7 +30,7 @@ export function HojaAnotar({ abierta, onCerrar, recepcion: rec, local, mostrador
   const [fallas, setFallas] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const clave = useRef("");
-  const horas = fecha ? horasPara(fecha, local.horarios, local.zonaHoraria) : [];
+  const horas = fecha ? horasPara(fecha, local.horarios, local.zonaHoraria, undefined, local.cerrados) : [];
   const van = porHora(rec.reservas, fecha).find((h) => h.hora === Number(hora.slice(0, 2)))?.personas ?? 0;
   const libres = !hora || !fecha ? Infinity : rec.por_mesas ? mayorGrupo(rec, { fecha, hora }) : rec.cupo ? Math.max(0, rec.cupo - van) : Infinity;
   const pasa = Number(personas) > libres;

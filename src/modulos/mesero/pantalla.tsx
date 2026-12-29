@@ -113,7 +113,7 @@ export function Pantalla({ inicial, productos, onSalir }: Props) {
               </div>
             )}
             <Plano mesas={visibles} llaman={new Set(estado.avisos.filter((a) => a.estado === "pendiente").map((a) => a.mesa_id))} onAbrir={irA} />
-            {!estado.mesas.length && <p className="text-lg">No hay mesas activas. El encargado las agrega.</p>}
+            {!estado.mesas.length && <p className="text-lg">No hay mesas activas. El dueño las agrega en su panel.</p>}
           </div>
         </main>
       )}

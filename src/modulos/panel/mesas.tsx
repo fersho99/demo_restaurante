@@ -117,8 +117,8 @@ function Cobro({ cobro, hacer }: { cobro: QuienCobra; hacer: Hacer }) {
       <p className="text-lg leading-snug">
         {cobro.mesero ? "El mesero cobra en la mesa y entrega el efectivo en caja antes del corte." : <>Los meseros no manejan dinero. Cuando alguien quiere pagar, <strong>suena en caja</strong> y su celular le dice que pase ahí.</>}
       </p>
-      {!cobro.mesero && !cobro.hay_caja && <p className="text-lg leading-snug font-bold text-acento">Nadie tiene cuenta de caja todavía. Pídela a quien administra tu página; mientras, cobra tú en la pantalla de mostrador.</p>}
-      <p className="leading-snug text-suave">El encargado y tú siempre pueden cobrar.</p>
+      {!cobro.mesero && !cobro.hay_caja && <p className="text-lg leading-snug font-bold text-acento">Nadie tiene cuenta de caja todavía. Dala de alta en Equipo; mientras, cobra tú en la pantalla de mostrador.</p>}
+      <p className="leading-snug text-suave">El gerente y tú siempre pueden cobrar.</p>
     </section>
   );
 }

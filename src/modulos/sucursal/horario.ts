@@ -10,6 +10,18 @@ export function hora12(hora: string) {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "a.m." : "p.m."}`;
 }
 
+/** AAAA-MM-DD en la zona del restaurante. */
+export const fechaEn = (zona: string, momento = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: zona }).format(momento);
+
+export function sumarDias(fecha: string, dias: number) {
+  const d = new Date(`${fecha}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+const largo = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+export const fechaLarga = (fecha: string) => largo.format(new Date(`${fecha}T00:00:00Z`)).replace(",", "");
+
 /** Día (0 = domingo) y minutos transcurridos, en la zona del restaurante. */
 export function ahoraEn(zona: string, momento = new Date()) {
   const p = Object.fromEntries(
@@ -23,23 +35,27 @@ export function ahoraEn(zona: string, momento = new Date()) {
   };
 }
 
-export function estadoHorario(horarios: Horario[], zona: string, momento = new Date()) {
+/** `cerrados`: días sueltos en que no abre. El turno que empezó la noche anterior sí termina. */
+export function estadoHorario(horarios: Horario[], zona: string, momento = new Date(), cerrados: string[] = []) {
+  const hoy = fechaEn(zona, momento);
+  const cierra = (dias: number) => cerrados.includes(sumarDias(hoy, dias));
   const { dia, minuto } = ahoraEn(zona, momento);
   const ayer = (dia + 6) % 7;
   const vigente = horarios.find((h) => {
-    const [abre, cierra] = [minutos(h.abre), minutos(h.cierra)];
-    if (h.dia === dia && minuto >= abre && (minuto < cierra || cierra < abre)) return true;
-    return h.dia === ayer && cierra < abre && minuto < cierra;
+    const [desde, hasta] = [minutos(h.abre), minutos(h.cierra)];
+    if (h.dia === dia && !cierra(0) && minuto >= desde && (minuto < hasta || hasta < desde)) return true;
+    return h.dia === ayer && !cierra(-1) && hasta < desde && minuto < hasta;
   });
   if (vigente) return { abierto: true, texto: `Abierto hasta las ${hora12(vigente.cierra)}` };
 
-  for (let i = 0; i <= 7; i++) {
+  for (let i = 0; i <= 60; i++) {
+    if (cierra(i)) continue;
     const d = (dia + i) % 7;
     const turno = horarios
       .filter((h) => h.dia === d && (i > 0 || minutos(h.abre) > minuto))
       .sort((a, b) => minutos(a.abre) - minutos(b.abre))[0];
     if (!turno) continue;
-    const cuando = i === 0 ? "hoy" : i === 1 ? "mañana" : `el ${DIAS[d]}`;
+    const cuando = i === 0 ? "hoy" : i === 1 ? "mañana" : `el ${i <= 7 ? DIAS[d] : fechaLarga(sumarDias(hoy, i))}`;
     return { abierto: false, texto: `Cerrado, abre ${cuando} a las ${hora12(turno.abre)}` };
   }
   return { abierto: false, texto: "Cerrado" };

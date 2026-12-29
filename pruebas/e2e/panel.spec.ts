@@ -9,17 +9,27 @@ async function entrar(page: Page, quien: string) {
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
-test("solo entra el dueño", async ({ page, request }) => {
+test("cada quien ve lo suyo", async ({ page, request }) => {
   expect((await request.get("/panel")).headers()).toMatchObject({ "x-robots-tag": "noindex, nofollow" });
   expect((await request.get("/panel/estado")).status()).toBe(401);
-  for (const quien of ["encargado", "caja"]) {
-    await entrar(page, quien);
-    await expect(page.locator("main").getByRole("alert")).toContainText("solo para el dueño");
-  }
+  await entrar(page, "caja");
+  await expect(page.locator("main").getByRole("alert")).toContainText("solo para el dueño y el gerente");
+  await entrar(page, "encargado");
+  await expect(page.getByRole("heading", { name: /^\d+ platillos$/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Qué ver" }).getByRole("button")).toHaveText(["Menú", "Equipo", "Página"]);
+  expect(await (await page.request.get("/panel/estado")).text()).not.toMatch(/venta|efectivo|saldo/);
 });
 
 test("las ventas, quién atendió y el archivo del contador", async ({ page }, info) => {
   await entrar(page, "dueno");
+  // En un celular común, las cinco pestañas caben en un renglón.
+  const pestanas = page.getByRole("group", { name: "Qué ver" }).getByRole("button");
+  await expect(pestanas).toHaveCount(5);
+  const tamano = page.viewportSize()!;
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect.poll(async () => new Set(await pestanas.evaluateAll((b) => b.map((x) => x.getBoundingClientRect().top))).size).toBe(1);
+  await page.screenshot({ path: `test-results/adm-dueno-375.png` });
+  await page.setViewportSize(tamano);
   await expect(page.getByText("Incluye ventas de ejemplo")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Requiere tu atención" })).toBeVisible();
   await cabeEnPantalla(page, "main");

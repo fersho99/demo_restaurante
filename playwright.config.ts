@@ -10,10 +10,11 @@ export default defineConfig({
   reporter: "list",
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
   projects: [
-    { name: "celular", testIgnore: /cambios/, use: { ...devices["Pixel 7"], ...canal } },
-    { name: "escritorio", testIgnore: /cambios/, use: { ...devices["Desktop Chrome"], ...canal } },
+    { name: "celular", testIgnore: /cambios|administrar/, use: { ...devices["Pixel 7"], ...canal } },
+    { name: "escritorio", testIgnore: /cambios|administrar/, use: { ...devices["Desktop Chrome"], ...canal } },
     // Alteran la base que comparten todas, así que van al final.
     { name: "cambios", testMatch: /cambios/, dependencies: ["celular", "escritorio"], fullyParallel: false, use: { ...devices["Pixel 7"], ...canal } },
+    { name: "administrar", testMatch: /administrar/, dependencies: ["cambios"], fullyParallel: false, use: { ...devices["Pixel 7"], ...canal } },
   ],
   fullyParallel: true,
   webServer: {

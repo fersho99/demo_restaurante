@@ -10,9 +10,17 @@ import { DOS_PARTES, elegible, LADO, TITULO } from "@/ui/partes";
 import { hacer, salirPanel } from "./acciones";
 import { type Barra, Barras } from "./barras";
 import { type Ahora, type EstadoPanel, type MeseroVenta, paraContador, type Rango } from "./datos";
+import { Equipo } from "./equipo";
+import { Menu } from "./menu";
 import { type Hacer, Mesas } from "./mesas";
+import { Pagina } from "./pagina";
 
 const NOMBRES = ["Hoy", "7 días", "4 semanas"];
+const VISTAS = { ventas: "Ventas", mesas: "Mesas", menu: "Menú", equipo: "Equipo", pagina: "Página" };
+type Vista = keyof typeof VISTAS;
+/** Lo que solo le llega al dueño. */
+type ConVentas = EstadoPanel & Required<Pick<EstadoPanel, "rangos" | "ahora">>;
+const tieneVentas = (e: EstadoPanel): e is ConVentas => !!e.rangos && !!e.ahora;
 
 const horaDe = (h: number) => hora12(`${String(h).padStart(2, "0")}:00`);
 const diaDe = (fecha: string, estilo: "long" | "short") => new Intl.DateTimeFormat("es-MX", { weekday: estilo, timeZone: "UTC" }).format(new Date(`${fecha}T12:00:00Z`));
@@ -20,8 +28,7 @@ const varios = (n: number, uno: string, muchos: string) => `${n} ${n === 1 ? uno
 
 export function Pantalla({ negocio, inicial, onSalir }: { negocio: string; inicial: EstadoPanel | null; onSalir: (motivo?: string) => void }) {
   const { estado, falla, sinConexion, ocupado, mandar } = usePantalla({ zona: "panel", inicial, alSalir: onSalir, cada: 60_000 });
-  const [cual, setCual] = useState(0);
-  const [vista, setVista] = useState<"ventas" | "mesas">("ventas");
+  const [elegida, setElegida] = useState<Vista>();
   const ejecutar = useCallback<Hacer>((a) => mandar(() => hacer(a), a.tipo === "apartar" ? (e) => ({ ...e, sala: e.sala && { ...e.sala, dura: a.minutos } }) : a.tipo === "cobro" ? (e) => ({ ...e, cobro: e.cobro && { ...e.cobro, mesero: a.mesero } }) : undefined), [mandar]);
 
   async function salir() {
@@ -33,72 +40,85 @@ export function Pantalla({ negocio, inicial, onSalir }: { negocio: string; inici
     return (
       <main role="status" className="mx-auto grid min-h-svh max-w-md content-center justify-items-start gap-5 px-5">
         <h1 className="titulo-2">Panel</h1>
-        <p className="text-lg">{falla?.mensaje ?? (sinConexion ? "Sin conexión. Seguimos intentando." : "Sumando las ventas")}</p>
+        <p className="text-lg">{falla?.mensaje ?? (sinConexion ? "Sin conexión. Seguimos intentando." : "Abriendo el panel")}</p>
         {(falla || sinConexion) && <button type="button" onClick={salir} className={ACCION}>Entrar con otra cuenta</button>}
       </main>
     );
   }
-  const r = estado.rangos[cual]!;
-
-  function descargar() {
-    const url = URL.createObjectURL(new Blob([paraContador(r, estado!.ejemplos)], { type: "text/csv;charset=utf-8" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `ventas-${r.por_dia[0]!.fecha}-a-${estado!.hoy}.csv` });
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
+  const { sala, menu, equipo, pagina } = estado;
+  const vistas = (Object.keys(VISTAS) as Vista[]).filter((v) => ({ ventas: tieneVentas(estado), mesas: sala, menu, equipo, pagina })[v]);
+  const vista = elegida && vistas.includes(elegida) ? elegida : vistas[0];
   const encabezado = (
     <header className="flex flex-wrap items-center justify-between gap-x-8 px-5 pt-3 md:px-8">
-      {estado.sala ? (
-        <div role="group" aria-label="Qué ver" className="flex gap-7">
-          {(["ventas", "mesas"] as const).map((v) => <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)} className={elegible(vista === v)}>{v === "ventas" ? "Ventas" : "Mesas"}</button>)}
+      {vistas.length > 1 ? (
+        <div role="group" aria-label="Qué ver" className="flex flex-wrap gap-x-3.5 sm:gap-x-7">
+          {vistas.map((v) => <button key={v} type="button" aria-pressed={vista === v} onClick={() => setElegida(v)} className={`${elegible(vista === v)} whitespace-nowrap`}>{VISTAS[v]}</button>)}
         </div>
       ) : <p className="text-lg">{negocio}</p>}
       <p>{estado.yo.nombre}, <button type="button" onClick={salir} className={ACCION}>salir</button></p>
     </header>
   );
+  const comun = { ocupado, hacer: ejecutar, encabezado };
 
   return (
     <div className="flex min-h-svh flex-col">
-      {sinConexion && <p role="alert" className="sticky top-0 z-20 bg-error px-4 py-3 text-center text-lg font-bold text-white">Sin conexión. Estas cifras son de las {hora12(estado.hora)}</p>}
+      {sinConexion && <p role="alert" className="sticky top-0 z-20 bg-error px-4 py-3 text-center text-lg font-bold text-white">Sin conexión. Esto es de las {hora12(estado.hora)}</p>}
       <main className="flex flex-1 flex-col">
-        {vista === "mesas" && estado.sala ? <Mesas sala={estado.sala} cobro={estado.cobro} ocupado={ocupado} hacer={ejecutar} encabezado={encabezado} /> : (
-          <div className={`${DOS_PARTES} lg:grid-rows-[auto_1fr]`}>
-            <div className="min-w-0">
-              {encabezado}
-              <div className="grid gap-5 px-5 pt-3 pb-9 md:px-8">
-                <div role="group" aria-label="Periodo" className="flex gap-7">
-                  {NOMBRES.map((n, i) => <button key={n} type="button" aria-pressed={cual === i} onClick={() => setCual(i)} className={`${elegible(cual === i)} whitespace-nowrap`}>{n}</button>)}
-                </div>
-                <Venta rango={r} hoy={estado.hoy} abiertas={estado.ahora.abiertas} />
-                <p className="leading-snug text-suave">{negocio}, {fechaLarga(estado.hoy)}, {hora12(estado.hora)}{estado.ejemplos && <span className="block font-bold text-acento">Incluye ventas de ejemplo</span>}</p>
-              </div>
-            </div>
-            <Atencion ahora={estado.ahora} hoy={estado.rangos[0]!} />
-            <div className="grid min-w-0 content-start gap-14 px-5 pt-10 pb-12 md:px-8 lg:pt-4">
-              {r.dias > 1 && <Barras pregunta={r.dias === 7 ? "¿Qué día se vendió más?" : "¿Qué día de la semana se vende más?"} columna="Día" datos={porDia(r)} />}
-              <Barras pregunta={r.dias === 1 ? "¿A qué hora se vendió más?" : "¿A qué hora se vende más?"} columna="Hora" datos={porHora(r)} />
-              <Meseros rango={r} />
-              <div className="grid grid-cols-1 gap-x-14 gap-y-14 xl:grid-cols-2">
-                {r.gastos && <Gastos gastos={r.gastos} hoy={estado.hoy} />}
-                <Seccion titulo="Lo que más se vendió">
-                  {!r.platillos.length && <p className="text-lg text-suave">Todavía no hay ventas.</p>}
-                  <ol className="grid gap-3.5 text-lg">
-                    {r.platillos.map((p) => (
-                      <li key={p.nombre} className="grid grid-cols-[minmax(0,1fr)_auto_5.5rem] gap-3 tabular-nums"><span className="break-words">{p.nombre}</span><span className="text-suave">{p.cantidad}</span><span className="text-right">{pesos(p.venta)}</span></li>
-                    ))}
-                  </ol>
-                </Seccion>
-                <Seccion titulo="¿Cómo va la cocina?"><Cocina rango={r} /></Seccion>
-              </div>
-              <div>
-                <button type="button" onClick={descargar} className={`${ACCION} text-lg`}>Descargar para el contador</button>
-                <p className="mt-1 text-suave">Se actualiza cada minuto. Las ventas cuentan lo que ya se pidió, menos lo cancelado.</p>
-              </div>
-            </div>
-          </div>
-        )}
+        {vista === "mesas" && sala ? <Mesas sala={sala} cobro={estado.cobro} {...comun} />
+          : vista === "menu" && menu ? <Menu menu={menu} {...comun} />
+          : vista === "equipo" && equipo ? <Equipo equipo={equipo} esDueno={tieneVentas(estado)} {...comun} />
+          : vista === "pagina" && pagina && menu ? <Pagina pagina={pagina} menu={menu} hoy={estado.hoy} {...comun} />
+          : tieneVentas(estado) && <Ventas negocio={negocio} estado={estado} encabezado={encabezado} />}
       </main>
+    </div>
+  );
+}
+
+function Ventas({ negocio, estado, encabezado }: { negocio: string; estado: ConVentas; encabezado: ReactNode }) {
+  const [cual, setCual] = useState(0);
+  const r = estado.rangos[cual]!;
+
+  function descargar() {
+    const url = URL.createObjectURL(new Blob([paraContador(r, !!estado.ejemplos)], { type: "text/csv;charset=utf-8" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `ventas-${r.por_dia[0]!.fecha}-a-${estado.hoy}.csv` });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <div className={`${DOS_PARTES} lg:grid-rows-[auto_1fr]`}>
+      <div className="min-w-0">
+        {encabezado}
+        <div className="grid gap-5 px-5 pt-3 pb-9 md:px-8">
+          <div role="group" aria-label="Periodo" className="flex gap-7">
+            {NOMBRES.map((n, i) => <button key={n} type="button" aria-pressed={cual === i} onClick={() => setCual(i)} className={`${elegible(cual === i)} whitespace-nowrap`}>{n}</button>)}
+          </div>
+          <Venta rango={r} hoy={estado.hoy} abiertas={estado.ahora.abiertas} />
+          <p className="leading-snug text-suave">{negocio}, {fechaLarga(estado.hoy)}, {hora12(estado.hora)}{estado.ejemplos && <span className="block font-bold text-acento">Incluye ventas de ejemplo</span>}</p>
+        </div>
+      </div>
+      <Atencion ahora={estado.ahora} hoy={estado.rangos[0]!} />
+      <div className="grid min-w-0 content-start gap-14 px-5 pt-10 pb-12 md:px-8 lg:pt-4">
+        {r.dias > 1 && <Barras pregunta={r.dias === 7 ? "¿Qué día se vendió más?" : "¿Qué día de la semana se vende más?"} columna="Día" datos={porDia(r)} />}
+        <Barras pregunta={r.dias === 1 ? "¿A qué hora se vendió más?" : "¿A qué hora se vende más?"} columna="Hora" datos={porHora(r)} />
+        <Meseros rango={r} />
+        <div className="grid grid-cols-1 gap-x-14 gap-y-14 xl:grid-cols-2">
+          {r.gastos && <Gastos gastos={r.gastos} hoy={estado.hoy} />}
+          <Seccion titulo="Lo que más se vendió">
+            {!r.platillos.length && <p className="text-lg text-suave">Todavía no hay ventas.</p>}
+            <ol className="grid gap-3.5 text-lg">
+              {r.platillos.map((p) => (
+                <li key={p.nombre} className="grid grid-cols-[minmax(0,1fr)_auto_5.5rem] gap-3 tabular-nums"><span className="break-words">{p.nombre}</span><span className="text-suave">{p.cantidad}</span><span className="text-right">{pesos(p.venta)}</span></li>
+              ))}
+            </ol>
+          </Seccion>
+          <Seccion titulo="¿Cómo va la cocina?"><Cocina rango={r} /></Seccion>
+        </div>
+        <div>
+          <button type="button" onClick={descargar} className={`${ACCION} text-lg`}>Descargar para el contador</button>
+          <p className="mt-1 text-suave">Se actualiza cada minuto. Las ventas cuentan lo que ya se pidió, menos lo cancelado.</p>
+        </div>
+      </div>
     </div>
   );
 }

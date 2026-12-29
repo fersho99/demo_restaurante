@@ -6,11 +6,11 @@ import { obtenerNegocioActual } from "@/modulos/sucursal/consultas";
 import { type Datos, esquemas, falloMostrador, type Funcion, type ResultadoMostrador } from "./datos";
 import { iniciar, llamar, terminar } from "./sesion";
 
-export async function entrar(correo: string, clave: string): Promise<ResultadoMostrador> {
-  const r = credenciales.safeParse({ correo, clave });
+export async function entrar(correo: string, clave: string, nueva?: string): Promise<ResultadoMostrador> {
+  const r = credenciales.safeParse({ correo, clave, nueva });
   if (!r.success) return FALTAN;
   if (!capacidades((await obtenerNegocioActual()).version).mesas) return falloMostrador("no_activada");
-  return iniciar(r.data.correo, r.data.clave);
+  return iniciar(r.data);
 }
 
 export async function salirMostrador() {

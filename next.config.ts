@@ -32,6 +32,8 @@ const config: NextConfig = {
     serverActions: { bodySizeLimit: "64kb" },
   },
   images: {
+    // Solo la base local de pruebas; en Supabase nunca se cumple.
+    dangerouslyAllowLocalIP: supabase?.startsWith("http://127.0.0.1:") ?? false,
     formats: ["image/avif", "image/webp"],
     qualities: [55, 70],
     // Las fotos del menú cambian de nombre al reemplazarse, así que pueden vivir un mes en caché.

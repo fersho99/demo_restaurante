@@ -12,6 +12,6 @@ export default async function PantallaMostrador() {
   const [n, horarios, { token, renovable }] = await Promise.all([obtenerNegocioActual(), obtenerHorarios(), haySesion()]);
   if (!capacidades(n.version).mesas) notFound();
   const leido = token ? await leerCon(token).catch(() => null) : null;
-  const local = { negocio: n.nombre, zonas: n.zonas_reserva ?? [], zonaHoraria: n.zona_horaria, horarios };
+  const local = { negocio: n.nombre, zonas: n.zonas_reserva ?? [], zonaHoraria: n.zona_horaria, horarios, cerrados: n.cerrados };
   return <div className="personal"><AppMostrador local={local} dentro={!!token || renovable} inicial={leido?.ok ? leido.estado : null} /></div>;
 }
