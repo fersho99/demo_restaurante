@@ -73,7 +73,7 @@ Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 - **Recepción:** cada reservación llega con su mesa apartada y se puede cambiar. Si esa mesa sigue ocupada media hora antes, avisa y propone otra donde quepan. También confirma, anota por teléfono, da mesa, marca quién llegó o no vino y lleva la lista de espera. Al sentar a alguien se abre su cuenta con el anticipo ya abonado. Suena cuando entra una reservación por confirmar.
 - **Lugares:** la página ofrece una hora solo si hay una mesa donde quepa el grupo. No junta mesas: un grupo más grande que la mesa más grande se anota por teléfono. Recepción puede pasarse si lo decide.
 - Mientras ninguna mesa tenga asientos, se usa `negocio.cupo_por_hora`: cuántas personas con reservación caben por hora de llegada. Vacío es sin límite.
-- **Caja:** cobra mesas y pedidos para llevar, y al final del turno compara lo contado con lo registrado. Es control interno, no factura ni punto de venta fiscal. Un corte no se puede cambiar.
+- **Caja:** cobra mesas y pedidos para llevar, y al final del turno compara lo contado con lo registrado. Es control interno, no factura ni punto de venta fiscal. Un corte no se puede cambiar. **Registrar gasto** resta el efectivo que sale del cajón (gas, hielo) con su motivo y el nombre de quien lo registró; se puede anular mientras la caja siga abierta y queda en la lista. El dueño los ve en `/panel`. Requiere la migración `20270101000000_gastos_caja.sql`.
 - Cancelar una reservación con anticipo no devuelve el dinero: la pantalla recuerda hacerlo.
 
 ### Panel del dueño
@@ -81,6 +81,7 @@ Si cambia el dominio, hay que imprimir y grabar todo otra vez.
 - Está en `/panel` y solo entra el rol `dueno`. Se actualiza cada minuto.
 - Una venta cuenta desde que se pide, menos lo cancelado; por eso lo vendido y lo cobrado pueden ser distintos mientras hay mesas abiertas.
 - **Mesas:** ahí se agregan, corrigen y desactivan, con número, asientos y zona, y se elige cuánto tiempo se aparta cada una (2, 3 o 4 horas, o todo el turno). La que no se puede reservar queda para quien llega sin reservación. El QR de una mesa nueva se genera con `npm run qr`.
+- **Quién cobra las mesas:** meseros y caja, o solo caja. Con "Solo caja" el mesero no puede registrar cobros, el aviso de pago suena en `/mostrador` y el celular del cliente le dice que pase a la caja. El encargado y el dueño siempre pueden cobrar.
 - "Descargar para el contador" baja un renglón por día del periodo elegido, para abrir en Excel.
 - **Ventas de ejemplo:** `supabase/demo-ventas.sql` crea 8 semanas inventadas en un negocio demo. Se corre el mismo día del demo y se quita con su PARTE 1. Mientras existan, el panel lo avisa.
 - **En el demo local** entra con `mostrador@local.test`, `recepcion@local.test`, `caja@local.test` o `dueno@local.test`, con la misma contraseña.

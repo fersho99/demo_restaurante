@@ -254,7 +254,7 @@ test("pide la cuenta, el mesero cobra y cierra, y ya no se puede pedir", async (
   await expect(h.getByText("Aquí no se cobra nada.")).toBeVisible();
   await expect(h.getByLabel(/tarjeta de|número de tarjeta/i)).toHaveCount(0);
   await h.getByText("Partes iguales").click();
-  await expect(h.getByText("$222")).toBeVisible();
+  await expect(h.getByText("$222").first()).toBeVisible();
   await h.getByRole("button", { name: "Avisar a mi mesero" }).click();
   await expect(h.getByText("Elige efectivo o tarjeta.")).toBeVisible();
   await h.getByText("Solo lo mío").click();

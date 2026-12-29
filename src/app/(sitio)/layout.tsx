@@ -21,7 +21,7 @@ export default async function Sitio({ children }: { children: ReactNode }) {
   return (
     <Movimiento>
       <ProveedorPedido productos={productos}>
-        <a href="#contenido" className="sr-only z-20 rounded-lg bg-white p-4 text-oscuro focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Ir al contenido</a>
+        <a href="#contenido" className="sr-only z-20 bg-white p-4 text-oscuro focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Ir al contenido</a>
         <header className="fixed inset-x-0 top-0 z-10 flex h-14 items-center gap-4 bg-oscuro px-5 text-white md:px-10 lg:h-16 lg:gap-7">
           <Logo className="mr-auto min-w-0 truncate font-titulo text-lg leading-11">{n.nombre}</Logo>
           <nav aria-label="Principal" className={c.pedidos ? "hidden gap-6 lg:flex" : "flex gap-4"}>
@@ -35,7 +35,7 @@ export default async function Sitio({ children }: { children: ReactNode }) {
             <BotonPedido>
               {/* En celular caben los dos que más se buscan; el pedido se ve abajo en cuanto hay algo. */}
               <nav aria-label="Accesos" className="flex gap-4 lg:hidden">
-                {enlaces.filter(([t]) => t === "Menú" || t === "Reservar").map(([texto, href]) => <Link key={href} href={href} className="leading-11 font-semibold underline-offset-6 hover:underline">{texto}</Link>)}
+                {enlaces.filter(([t]) => t === "Menú" || t === "Reservar").map(([texto, href]) => <Link key={href} href={href} className="leading-11 font-bold underline-offset-6 hover:underline">{texto}</Link>)}
               </nav>
             </BotonPedido>
           )}

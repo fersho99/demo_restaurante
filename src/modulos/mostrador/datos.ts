@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sumar } from "@/lib/formato";
 import { limpiarTelefono } from "@/lib/telefono";
 import { limpiarLinea } from "@/lib/texto";
 import type { FormaPago } from "@/modulos/mesa/datos";
@@ -29,9 +30,14 @@ export type PedidoCaja = {
   pago: "al_recibir" | "simulado" | "pagado"; total: number; minutos: number; partidas: { nombre: string; cantidad: number }[];
 };
 export type CobroCaja = { id: string; importe: number; forma: FormaPago; hora: string; quien: string | null; mesa: number | null; pedido: number | null; anulable: boolean; anulado: boolean };
-export type Turno = { id: string; abrio: string | null; desde: string; fondo: number; efectivo: number; tarjeta: number; cobros: CobroCaja[] };
+/** Efectivo que salió del cajón. Un gasto anulado se queda en la lista con el nombre de quien lo anuló. */
+export type Gasto = { id: string; importe: number; motivo: string; hora: string; quien: string | null; anulado: boolean; anulo: string | null };
+/** `gastos` y `gastado` faltan mientras no se aplique su migración. */
+export type Turno = { id: string; abrio: string | null; desde: string; fondo: number; efectivo: number; tarjeta: number; cobros: CobroCaja[]; gastado?: number; gastos?: Gasto[] };
+export const enCajon = (t: Turno) => sumar([t.fondo, t.efectivo, -(t.gastado ?? 0)]);
 export type Corte = { cerro: string | null; hora: string; fecha: string; efectivo: number; tarjeta: number; dif_efectivo: number; dif_tarjeta: number };
-export type Caja = { cuentas: CuentaCaja[]; pedidos: PedidoCaja[]; turno: Turno | null; ultimo: Corte | null };
+/** `solo_caja`: los meseros no cobran, así que caja recibe el aviso con sonido. */
+export type Caja = { solo_caja?: boolean; cuentas: CuentaCaja[]; pedidos: PedidoCaja[]; turno: Turno | null; ultimo: Corte | null };
 
 export type EstadoMostrador = { yo: { nombre: string; encargado: boolean }; recepcion: Recepcion | null; caja: Caja | null };
 
@@ -70,6 +76,13 @@ export const esquemas = {
   caja_abrir: z.object({ p_fondo: dinero }),
   caja_corte: z.object({ p_turno: id, p_efectivo: dinero, p_tarjeta: dinero, p_nota: z.string().max(400).transform(limpiarLinea).pipe(z.string().max(300)) }),
   anular_cobro: z.object({ p_cobro: id }),
+  caja_gasto: z.object({
+    datos: z.object({
+      clave: id, importe: dinero.positive("Escribe cuánto salió."),
+      motivo: z.string().max(160).transform(limpiarLinea).pipe(z.string().min(2, "Escribe en qué se gastó.").max(80, "Máximo 80 caracteres.")),
+    }),
+  }),
+  caja_anular_gasto: z.object({ p_gasto: id }),
 };
 export type Funcion = keyof typeof esquemas;
 export type Datos<F extends Funcion> = z.input<(typeof esquemas)[F]>;
@@ -98,10 +111,13 @@ export const falloMostrador = crearFallo({
   pedido_cambio: "Cambió el total del pedido. Revísalo antes de cobrar.",
   caja_abierta: "La caja ya está abierta.",
   turno_invalido: "Ese turno ya no existe.",
+  caja_cerrada: "La caja ya se cerró. Los gastos se registran con la caja abierta.",
+  sin_efectivo: "Es más de lo que debe haber en el cajón. Revisa la cantidad.",
+  gasto_invalido: "Ese gasto ya no existe.",
 });
 
 export const personasDe = (n: number) => (n === 1 ? "1 persona" : `${n} personas`);
-export const rato = (min: number) => (min < 1 ? "recién" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
+export const rato = (min: number) => (min < 1 ? "un momento" : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`);
 /** Personas que llegan en cada hora de reloj de ese día. */
 export function porHora(reservas: Reserva[], fecha: string) {
   const horas = new Map<number, number>();

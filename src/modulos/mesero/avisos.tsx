@@ -1,25 +1,53 @@
+import type { ReactNode } from "react";
 import { pesos, sumar } from "@/lib/formato";
 import type { Motivo } from "@/modulos/mesa/datos";
+import { ACCION } from "@/ui/boton";
 import type { Aviso, PedidoMesa } from "./datos";
 import type { Mesero } from "./usar-mesero";
 
-const PIDEN: Record<Motivo, string> = { atencion: "Quieren que vayas.", cubiertos: "Necesitan cubiertos o servilletas.", problema: "Algo salió mal con su pedido." };
+const PIDEN: Record<Motivo, [string, string]> = {
+  atencion: ["te llama", "Quieren que vayas."],
+  cubiertos: ["pide algo", "Necesitan cubiertos o servilletas."],
+  problema: ["tiene un problema", "Algo salió mal con su pedido."],
+};
 
 export const hace = (minutos: number) => (minutos < 1 ? "ahora" : minutos < 60 ? `hace ${minutos} min` : `hace ${Math.floor(minutos / 60)} h ${minutos % 60} min`);
 export const platillos = (p: PedidoMesa) => p.partidas.map((x) => (x.cantidad > 1 ? `${x.cantidad} x ${x.nombre}` : x.nombre)).join(", ");
 
 function textoDe(a: Aviso) {
   if (a.tipo === "abrir") return "Llegaron clientes.";
-  if (a.tipo === "ayuda") return PIDEN[a.motivo!];
+  if (a.tipo === "ayuda") return PIDEN[a.motivo!][1];
   const paga = `${a.quien ?? "Alguien"} paga ${pesos(a.importe!)}`;
   if (a.forma === "tarjeta") return `${paga} con tarjeta. Lleva la terminal.`;
   if (!a.paga_con) return `${paga} en efectivo.`;
   const cambio = sumar([a.paga_con, -a.importe!]);
   return `${paga} en efectivo, con ${pesos(a.paga_con)}. ${cambio ? `Lleva ${pesos(cambio)} de cambio.` : "Es exacto."}`;
 }
+const titulo = (a: Aviso) => `La mesa ${a.mesa} ${a.tipo === "abrir" ? "acaba de llegar" : a.tipo === "cobro" ? "quiere pagar" : PIDEN[a.motivo!][0]}`;
+
+type Franja = { tipo: string; urge: boolean; breve?: boolean; titulo?: string; hora: string; children: ReactNode; accion: ReactNode; extra?: ReactNode };
+
+/** De orilla a orilla. Rojo: nadie ha contestado. Oscuro: ya vas o hay algo que llevar. Solo el primero va grande, para no empujar las mesas. */
+export function Franja({ tipo, urge, breve = false, titulo, hora, children, accion, extra }: Franja) {
+  return (
+    <li data-aviso={tipo} className={urge ? "bg-acento text-sobre-acento" : "bg-oscuro text-white"}>
+      <div className={`mx-auto max-w-[1120px] px-5 md:px-10 ${breve ? "py-2.5" : "py-4.5"}`}>
+        {!breve && <p>{hora}</p>}
+        {titulo && <p className={`font-bold tracking-[-.02em] ${breve ? "text-2xl leading-tight" : "mt-1 text-[2.375rem] leading-[1.02] text-balance"}`}>{titulo}</p>}
+        <div className={`flex justify-between gap-5 ${breve ? "items-center" : "mt-1.5 items-end"}`}>
+          <div className={`min-w-0 leading-snug ${breve ? "" : "pb-2.5 text-[1.1875rem]"}`}>{children}{breve && <span className="block opacity-85">{hora}</span>}</div>
+          {accion}
+        </div>
+        {extra}
+      </div>
+    </li>
+  );
+}
+/** Más grande que un enlace: se toca caminando. */
+export const TOCAR = `${ACCION} -mr-5 min-h-14 shrink-0 px-5 text-[1.375rem] md:-mr-10 md:px-10`;
 
 /** Un aviso, con lo único que toca hacer ahora. */
-export function RenglonAviso({ aviso: a, mesero, onCobrar, onError, conMesa = true }: { aviso: Aviso; mesero: Mesero; onCobrar: (a: Aviso) => void; onError: (m: string) => void; conMesa?: boolean }) {
+export function RenglonAviso({ aviso: a, mesero, onCobrar, onError, conMesa = true, breve }: { aviso: Aviso; mesero: Mesero; onCobrar: (a: Aviso) => void; onError: (m: string) => void; conMesa?: boolean; breve?: boolean }) {
   const nuevo = a.estado === "pendiente";
   async function hacer(accion: "abrir" | "en_camino" | "atendida" | "cancelada") {
     const r = await (accion === "abrir" ? mesero.ejecutar("abrir_mesa", { p_mesa: a.mesa_id }) : mesero.ejecutar("atender_solicitud", { p_solicitud: a.id, p_estado: accion }));
@@ -31,19 +59,13 @@ export function RenglonAviso({ aviso: a, mesero, onCobrar, onError, conMesa = tr
     : a.tipo === "ayuda" ? ["Listo", () => hacer("atendida")] as const
     : ["Cobrar", () => onCobrar(a)] as const;
   return (
-    <li data-aviso={a.tipo} className={`rounded-2xl p-4 ${nuevo ? "bg-oscuro text-white" : "bg-white shadow-suave"}`}>
-      <div className="flex items-center gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-baseline gap-x-3">
-            {conMesa && <span className="font-titulo text-2xl leading-tight">Mesa {a.mesa}</span>}
-            <span className={nuevo ? "text-white/80" : "text-suave"}>{hace(Math.floor(a.segundos / 60))}</span>
-          </p>
-          <p className="mt-0.5 leading-snug">{textoDe(a)}</p>
-          {!nuevo && <p className="mt-0.5 font-semibold text-acento-fuerte">{a.atiendo_yo ? "Vas en camino" : `Va ${a.atiende ?? "alguien más"}`}</p>}
-        </div>
-        <button type="button" disabled={mesero.ocupado} onClick={tocar} aria-label={conMesa ? `${texto}, mesa ${a.mesa}` : undefined} className={`min-h-13 shrink-0 rounded-lg px-5 font-bold transition-[scale] duration-150 active:scale-[.97] disabled:opacity-60 ${nuevo ? "bg-white text-oscuro" : "bg-acento text-sobre-acento"}`}>{texto}</button>
-      </div>
-      {a.tipo === "abrir" && <button type="button" disabled={mesero.ocupado} onClick={() => hacer("cancelada")} className="-mb-2 min-h-11 underline underline-offset-5">No hay nadie en la mesa</button>}
-    </li>
+    <Franja
+      tipo={a.tipo} urge={nuevo} breve={breve} titulo={conMesa ? titulo(a) : undefined} hora={hace(Math.floor(a.segundos / 60))}
+      accion={<button type="button" disabled={mesero.ocupado} onClick={tocar} aria-label={conMesa ? `${texto}, mesa ${a.mesa}` : undefined} className={TOCAR}>{texto}</button>}
+      extra={a.tipo === "abrir" && <button type="button" disabled={mesero.ocupado} onClick={() => hacer("cancelada")} className={ACCION}>No hay nadie en la mesa</button>}
+    >
+      {textoDe(a)}
+      {!nuevo && <span className="block font-bold">{a.atiendo_yo ? "Vas en camino" : `Va ${a.atiende ?? "alguien más"}`}</span>}
+    </Franja>
   );
 }

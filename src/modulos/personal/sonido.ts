@@ -64,22 +64,24 @@ export const useSuena = (zona: Zona) => useSyncExternalStore(suscribir, () => qu
 /** Si nadie atiende, vuelve a sonar. */
 const REPETIR = 30_000;
 
-/** Suena con cada pendiente nuevo, y cada 30 segundos mientras quede alguno. Mantiene la pantalla encendida. */
-export function useAlertas(zona: Zona, titulo: string, ids: string[]) {
+/** Suena con cada pendiente nuevo, y cada 30 segundos mientras quede alguno; los de `unaVez` no se repiten. Mantiene la pantalla encendida. */
+export function useAlertas(zona: Zona, titulo: string, ids: string[], unaVez: string[] = []) {
   const activo = useSonido(zona);
   const pendientes = ids.join();
+  const sueltos = unaVez.join();
   const vistos = useRef(new Set<string>());
 
   useEffect(() => {
-    const lista = pendientes ? pendientes.split(",") : [];
+    const lista = [pendientes, sueltos].flatMap((x) => (x ? x.split(",") : []));
     document.title = lista.length ? `(${lista.length}) ${titulo}` : titulo;
     const nuevos = lista.some((i) => !vistos.current.has(i));
     vistos.current = new Set(lista);
     if (!activo || !lista.length) return;
     if (nuevos) sonar();
+    if (!pendientes) return;
     const reloj = setInterval(sonar, REPETIR);
     return () => clearInterval(reloj);
-  }, [pendientes, activo, titulo]);
+  }, [pendientes, sueltos, activo, titulo]);
 
   useEffect(() => {
     addEventListener("pointerdown", prepararSonido);

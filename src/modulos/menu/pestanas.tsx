@@ -6,7 +6,7 @@ import { BarraCategorias, clasesCategoria, useCategoriaActiva } from "@/ui/categ
 export function Pestanas({ categorias }: { categorias: { id: string; nombre: string }[] }) {
   const activa = useCategoriaActiva(categorias.map((c) => c.id));
   return (
-    <BarraCategorias activa={activa} className="sticky top-14 z-5 -mx-5 mt-4 mb-8 bg-papel px-5 py-1.5 md:-mx-10 md:gap-8 md:px-10 lg:top-16 lg:mb-12">
+    <BarraCategorias activa={activa} className="sticky top-14 z-5 -mx-5 mt-3 mb-4 bg-white px-5 text-[1.0625rem] md:-mx-10 md:gap-8 md:px-10 lg:top-16 lg:mb-10 lg:text-xl">
       {categorias.map(({ id, nombre }) => <a key={id} href={`#${id}`} aria-current={activa === id ? "true" : undefined} className={clasesCategoria}>{nombre}</a>)}
     </BarraCategorias>
   );

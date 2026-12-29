@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { pesos } from "@/lib/formato";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton } from "@/ui/boton";
 import { avisarLlegada, salir } from "./acciones";
 import { CartaMesa } from "./carta";
 import { CuentaMesa } from "./cuenta";
@@ -67,7 +67,7 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
     return (
       <Portada foto={foto} negocio={negocio} titulo={`Gracias, ${estado.nombre}`}>
         <p className="text-lg">La cuenta de la mesa {estado.mesa} quedó cerrada{estado.total > 0 ? `, con un total de ${pesos(estado.total)}` : ""}.</p>
-        <button type="button" disabled={mesa.ocupado} onClick={() => { irA("inicio"); void ejecutar(() => salir(codigo)); }} className="mt-3 min-h-11 underline underline-offset-5">Empezar otra cuenta</button>
+        <button type="button" disabled={mesa.ocupado} onClick={() => { irA("inicio"); void ejecutar(() => salir(codigo)); }} className={`${ACCION} mt-3 text-lg`}>Empezar otra cuenta</button>
       </Portada>
     );
   }
@@ -80,8 +80,8 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
 
   return (
     <div onClick={alTocarEnlace}>
-      {mesa.sinConexion && <p role="alert" className="fixed inset-x-3 top-3 z-20 rounded-xl bg-error px-4 py-3 text-center font-semibold text-white">Sin conexión. Seguimos intentando.</p>}
-      <main className={vista === "inicio" ? "" : conPedido ? "pb-44" : "pb-32"}>
+      {mesa.sinConexion && <p role="alert" className="fixed inset-x-0 top-0 z-20 bg-error px-5 py-3 text-center font-bold text-white">Sin conexión. Seguimos intentando.</p>}
+      <main className={vista === "inicio" ? "" : conPedido ? "pb-46" : "pb-30"}>
         {vista === "inicio" && (
           <Portada foto={foto} negocio={negocio} titulo={`Mesa ${estado.mesa}`} conBarra>
             <p role="status" className="min-h-[3lh] max-w-[34ch] text-lg leading-snug sm:min-h-0">
@@ -92,11 +92,11 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
                 : unido ? (otros.length ? `Estás en la cuenta con ${lista(otros)}.` : `Hola, ${unido.comensales[0]?.nombre}. Pide cuando quieras; quien escanee la mesa entra a esta misma cuenta.`)
                   : otros.length ? `${lista(otros)} ya ${otros.length > 1 ? "están" : "está"} en la cuenta de esta mesa.` : "Tu mesa está lista. Pide desde aquí y llega directo a la cocina."}
             </p>
-            <div className={`mt-4 grid max-w-md gap-2.5 ${wifi ? "grid-cols-2" : ""}`}>
+            <div className={`mt-5 grid max-w-md ${wifi ? "grid-cols-2" : ""}`}>
               {wifi && <Boton tono="claro" onClick={() => setHoja("wifi")}>Wi-Fi</Boton>}
               <Boton href="#menu">Menú</Boton>
             </div>
-            <div className="mt-1.5 flex max-w-md flex-wrap justify-between gap-x-6">
+            <div className="mt-3 flex max-w-md flex-wrap justify-between gap-x-6">
               {porAbrir && !avisado && !mesa.ocupado && <Enlace onClick={() => void ejecutar(() => avisarLlegada(codigo))}>Avisar a mi mesero</Enlace>}
               {estado.fase === "abierta" && !unido && <Enlace onClick={() => pedirNombre({})}>Entrar a la cuenta</Enlace>}
               {estado.fase === "abierta" && !unido?.reservacion && !unido?.cobrado && <Enlace onClick={() => (unido ? setHoja("reservacion") : pedirNombre({ hoja: "reservacion" }))}>Tengo una reservación</Enlace>}
@@ -119,18 +119,18 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
 
       <div className="fixed inset-x-0 bottom-0 z-9">
         {conPedido && (
-          <button type="button" onClick={() => { void mesa.refrescarMenu(); setHoja("comanda"); }} className="resumen mx-3 mb-2 flex min-h-14 w-[calc(100%-24px)] items-center justify-between rounded-xl bg-acento px-5 font-bold text-sobre-acento shadow-profunda md:mx-auto md:max-w-md">
+          <Boton barra onClick={() => { void mesa.refrescarMenu(); setHoja("comanda"); }} className="resumen min-h-17! py-2! md:px-10">
             <span>Ver mi pedido ({mesa.piezas})</span>
             <span className="tabular-nums">{pesos(mesa.subtotal)}</span>
-          </button>
+          </Boton>
         )}
-        <nav aria-label="Tu mesa" className="bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_-10px_rgb(28_25_23/.28)]">
+        <nav aria-label="Tu mesa" className="bg-oscuro pb-[env(safe-area-inset-bottom)] text-white">
           <div className="mx-auto grid max-w-[680px] grid-cols-2">
             {unido || porAbrir ? <a href="#cuenta" aria-current={vista === "cuenta" ? "page" : undefined} className={BARRA}><TextoCuenta cuenta={unido} /></a>
               : <button type="button" onClick={() => pedirNombre({ ir: "cuenta" })} className={BARRA}>Mi cuenta</button>}
             <button type="button" onClick={() => setHoja("ayuda")} className={BARRA}>
               Solicitar ayuda
-              {ayuda.length > 0 && <span className="text-[.9375rem] font-normal text-acento-fuerte">{ayuda.some((a) => a.estado === "en_camino") ? "Ya va en camino" : "Avisamos a tu mesero"}</span>}
+              {ayuda.length > 0 && <span className="text-[.9375rem] font-normal">{ayuda.some((a) => a.estado === "en_camino") ? "Ya va en camino" : "Avisamos a tu mesero"}</span>}
             </button>
           </div>
         </nav>
@@ -161,10 +161,10 @@ export function PaginaMesa({ codigo, negocio, foto, inicial, productos, wifi }: 
   );
 }
 
-const BARRA = "grid min-h-17 content-center justify-items-center px-2 text-center leading-tight font-bold aria-[current]:text-acento-fuerte";
+const BARRA = "grid min-h-17 content-center justify-items-center px-2 text-center leading-tight font-bold";
 /** Lo que le toca a quien la ve, igual que arriba en Mi cuenta. El total de la mesa está dentro. */
-const TextoCuenta = ({ cuenta: c }: { cuenta?: EstadoUnido }) => <>Mi cuenta{!!c?.mio && c.saldo > 0 && <span className="font-normal text-suave tabular-nums">{c.comensales.length > 1 ? `Te toca ${pesos(c.mio)}` : pesos(c.saldo)}</span>}</>;
-const Enlace = (p: { onClick: () => void; children: ReactNode }) => <button type="button" onClick={p.onClick} className="min-h-11 underline underline-offset-5">{p.children}</button>;
+const TextoCuenta = ({ cuenta: c }: { cuenta?: EstadoUnido }) => <><span className="decoration-2 underline-offset-5 in-aria-[current]:underline">Mi cuenta</span>{!!c?.mio && c.saldo > 0 && <span className="inline-block font-normal tabular-nums">{c.comensales.length > 1 ? `Te toca ${pesos(c.mio)}` : pesos(c.saldo)}</span>}</>;
+const Enlace = (p: { onClick: () => void; children: ReactNode }) => <button type="button" onClick={p.onClick} className={ACCION}>{p.children}</button>;
 
 /** Foto del lugar a pantalla completa, con el título tan grande como quepa. */
 function Portada({ foto, negocio, titulo, conBarra = false, children }: { foto: string | null; negocio: string; titulo: string; conBarra?: boolean; children: ReactNode }) {

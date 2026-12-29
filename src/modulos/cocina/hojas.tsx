@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { pesos } from "@/lib/formato";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton } from "@/ui/boton";
 import { Campo, Falla, Hoja } from "@/ui/hoja";
 import { type EstadoCocina, espera, type PedidoCocina, type PlatilloCocina, quien, titulo } from "./datos";
 
@@ -17,7 +17,7 @@ export function HojaPedido({ pedido: p, encargado, onCerrar, onMover }: Pedido) 
   const regresar = p.estado === "listo" ? (["en_cocina", "Regresar a preparación"] as const) : p.estado === "en_cocina" ? (["recibido", "Regresar a nuevos"] as const) : null;
   const c = p.contacto;
   return (
-    <Hoja abierta titulo={titulo(p)} onCerrar={onCerrar}>
+    <Hoja abierta titulo={titulo(p)} onCerrar={onCerrar} pie={seguro ? <Boton barra onClick={() => onMover(p, "cancelado")}>Sí, cancelar el pedido</Boton> : regresar && <Boton barra tono="oscuro" onClick={() => onMover(p, regresar[0])}>{regresar[1]}</Boton>}>
       <div className="grid grid-cols-1 gap-6">
         <p className="text-lg break-words">{quien(p)}{p.entrega === "mesa" && `, pedido ${p.folio}`}. {p.minutos < 1 ? "Acaba de llegar" : `Llegó hace ${espera(p.minutos)}`}.</p>
         {p.notas && <p className="text-lg font-bold break-words text-error">{p.notas}</p>}
@@ -30,19 +30,15 @@ export function HojaPedido({ pedido: p, encargado, onCerrar, onMover }: Pedido) 
           ))}
         </ul>
         {c && (
-          <div className="grid grid-cols-1 gap-1 rounded-xl bg-niebla p-4">
-            <p className="font-semibold">{pesos(c.total)}{!p.con_mesero && `, ${PAGO[c.pago] ?? c.pago}`}</p>
-            {c.telefono && <a href={`tel:${c.telefono}`} className="flex min-h-11 items-center underline underline-offset-5">{c.telefono}</a>}
+          <div className="grid grid-cols-1 gap-1 text-lg">
+            <p className="font-bold">{pesos(c.total)}{!p.con_mesero && `, ${PAGO[c.pago] ?? c.pago}`}</p>
+            {c.telefono && <a href={`tel:${c.telefono}`} className={ACCION}>{c.telefono}</a>}
             {c.direccion && <p className="break-words">{c.direccion}</p>}
           </div>
         )}
-        {regresar && <Boton tono="oscuro" onClick={() => onMover(p, regresar[0])} className="w-full">{regresar[1]}</Boton>}
         {encargado && (seguro ? (
-          <div className="grid gap-3">
-            <p className="font-semibold">{p.con_mesero ? "Se quita de la cuenta de la mesa y el cliente lo ve cancelado. No se puede deshacer." : "El cliente lo ve cancelado. No se puede deshacer y el pago no se devuelve solo."}</p>
-            <Boton onClick={() => onMover(p, "cancelado")} className="w-full">Sí, cancelar el pedido</Boton>
-          </div>
-        ) : <button type="button" onClick={() => setSeguro(true)} className="min-h-11 underline underline-offset-5">Cancelar el pedido</button>)}
+          <p className="text-lg font-bold">{p.con_mesero ? "Se quita de la cuenta de la mesa y el cliente lo ve cancelado. No se puede deshacer." : "El cliente lo ve cancelado. No se puede deshacer y el pago no se devuelve solo."}</p>
+        ) : <button type="button" onClick={() => setSeguro(true)} className={`${ACCION} justify-self-start`}>Cancelar el pedido</button>)}
       </div>
     </Hoja>
   );
@@ -68,12 +64,12 @@ export function HojaAgotar({ falla, abierta, estado, onCerrar, onCambiar }: Agot
         <Falla>{falla}</Falla>
         {grupos.map((g) => (
           <section key={g.nombre} aria-label={g.nombre}>
-            <h3 className="font-titulo text-xl">{g.nombre}</h3>
+            <h3 className="font-semibold text-suave">{g.nombre}</h3>
             <ul className="mt-2 grid gap-1">
               {g.lista.map((p) => (
                 <li key={p.id} className="flex min-h-14 items-center justify-between gap-4">
-                  <span className="min-w-0 text-lg break-words">{p.nombre}</span>
-                  <button type="button" onClick={() => onCambiar(p)} aria-label={`${p.disponible ? "Se acabó" : "Ya hay"}, ${p.nombre}`} className={`min-h-12 shrink-0 rounded-lg px-4 font-semibold ${p.disponible ? "bg-niebla" : "bg-oscuro text-white"}`}>{p.disponible ? "Se acabó" : "Ya hay"}</button>
+                  <span className="min-w-0 text-lg font-bold break-words">{p.nombre}</span>
+                  <button type="button" onClick={() => onCambiar(p)} aria-label={`${p.disponible ? "Se acabó" : "Ya hay"}, ${p.nombre}`} className={`${ACCION} min-h-12 shrink-0 ${p.disponible ? "" : "text-acento"}`}>{p.disponible ? "Se acabó" : "Ya hay"}</button>
                 </li>
               ))}
             </ul>

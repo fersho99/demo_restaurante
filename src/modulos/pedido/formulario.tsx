@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { pesos, sumar } from "@/lib/formato";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton, OPCION } from "@/ui/boton";
 import { enviarPedido, revisarPedido } from "./acciones";
 import type { DatosPedido, Fallo, Resultado, Revision, TipoPedido } from "./datos";
 import { PagoSimulado, type Respuesta } from "@/modulos/pago/simulado";
@@ -101,8 +101,8 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
       <form ref={formulario} onSubmit={enviar} noValidate className="grid grid-cols-1 content-start gap-6">
         <div hidden={pagando} className="grid gap-6 [&[hidden]]:hidden">
         <fieldset>
-          <legend className="mb-2 font-semibold">¿Cómo lo quieres?</legend>
-          <div className="grid gap-2.5 sm:grid-cols-2">
+          <legend className="mb-2 font-bold">¿Cómo lo quieres?</legend>
+          <div className="grid sm:grid-cols-2">
             <Opcion nombre="Paso por él" detalle="Sin costo" marcada={tipo === "recoger"} onElegir={() => setTipo("recoger")} />
             {ofreceDomicilio && (
               <Opcion nombre="A domicilio" detalle={costoEnvio ? `Envío ${pesos(costoEnvio)}` : "Envío sin costo"} marcada={tipo === "domicilio"} onElegir={() => setTipo("domicilio")} />
@@ -136,29 +136,29 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
         </div>
         {pagando && <PagoSimulado elegida={tarjeta} onElegir={setTarjeta} deshabilitado={enviando} />}
         {error && !error.campos && (
-          <p role="alert" tabIndex={-1} data-error className="rounded-lg bg-error/10 p-4 font-semibold text-error">{error.mensaje}</p>
+          <p role="alert" tabIndex={-1} data-error className="text-lg leading-snug font-bold text-error outline-none">{error.mensaje}</p>
         )}
         {hayAgotados && <p className="font-semibold">Quita los platillos agotados desde “Mi pedido” para poder enviarlo.</p>}
         {aceptaPedidos ? (
-          <Boton type="submit" disabled={enviando || hayAgotados} className="w-full">{pagando ? (enviando ? "Procesando el pago" : `Pagar ${pesos(total)}`) : pagoAnticipado ? (enviando ? "Revisando tus datos" : "Continuar al pago") : enviando ? "Enviando tu pedido" : `Enviar pedido de ${pesos(total)}`}</Boton>
+          <Boton type="submit" disabled={enviando || hayAgotados} className="orilla">{pagando ? (enviando ? "Procesando el pago" : `Pagar ${pesos(total)}`) : pagoAnticipado ? (enviando ? "Revisando tus datos" : "Continuar al pago") : enviando ? "Enviando tu pedido" : `Enviar pedido de ${pesos(total)}`}</Boton>
         ) : (
           <p className="font-semibold">Por ahora no estamos recibiendo pedidos en línea.</p>
         )}
         {pagando ? (
-          <button type="button" disabled={enviando} onClick={() => { setError(undefined); setEnPago(false); }} className="min-h-11 justify-self-center underline underline-offset-5 disabled:opacity-60">Cambiar mis datos</button>
+          <button type="button" disabled={enviando} onClick={() => { setError(undefined); setEnPago(false); }} className={`${ACCION} justify-self-start`}>Cambiar mis datos</button>
         ) : (
           <p className="text-suave">{pagoAnticipado ? "El restaurante empieza a prepararlo cuando pagas." : "Pagas al recibir tu pedido."}</p>
         )}
       </form>
-      <aside aria-label="Resumen del pedido" className="-order-1 self-start rounded-xl bg-white p-5 shadow-suave lg:order-none lg:p-7">
+      <aside aria-label="Resumen del pedido" className="-order-1 self-start lg:order-none">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-bold">Tu pedido</h2>
-          <button type="button" onClick={abrir} disabled={enviando} className="min-h-11 underline underline-offset-5">Cambiar</button>
+          <h2 className="text-2xl font-bold">Tu pedido</h2>
+          <button type="button" onClick={abrir} disabled={enviando} className={ACCION}>Cambiar</button>
         </div>
-        <ul className="grid gap-3">
+        <ul className="grid gap-3.5">
           {lineas.map((l) => (
             <li key={l.id} className="flex items-center gap-3">
-              <span className={`relative size-13 shrink-0 overflow-hidden rounded-lg bg-niebla ${l.disponible ? "" : "opacity-50 grayscale"}`}>
+              <span className={`relative size-14 shrink-0 bg-niebla ${l.disponible ? "" : "opacity-50 grayscale"}`}>
                 {l.imagen_url && <Image src={l.imagen_url} alt="" fill sizes="64px" quality={55} className="object-cover" />}
               </span>
               <span className="min-w-0 flex-1 leading-tight">
@@ -170,7 +170,7 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
           ))}
           {envio > 0 && <li className="flex justify-between"><span>Envío</span><span className="tabular-nums">{pesos(envio)}</span></li>}
         </ul>
-        <p className="mt-4 flex justify-between text-xl font-bold" data-total-final><span>Total</span><span className="tabular-nums">{pesos(total)}</span></p>
+        <p className="mt-5 flex items-baseline justify-between text-[2rem] leading-none font-bold" data-total-final><span>Total</span><span className="tabular-nums">{pesos(total)}</span></p>
       </aside>
     </div>
     </>
@@ -179,8 +179,8 @@ export function FormularioPedido({ ofreceDomicilio, costoEnvio, aceptaPedidos, p
 
 function Opcion({ nombre, detalle, marcada, onElegir }: { nombre: string; detalle: string; marcada: boolean; onElegir: () => void }) {
   return (
-    <label className="flex min-h-15 cursor-pointer items-center gap-3 rounded-lg bg-niebla px-4 has-checked:bg-oscuro has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-oscuro">
-      <input type="radio" name="tipo" checked={marcada} onChange={onElegir} className="size-5 accent-acento" />
+    <label className={OPCION}>
+      <input type="radio" name="tipo" checked={marcada} onChange={onElegir} className="size-5 shrink-0 accent-acento" />
       <span>
         <b className="block leading-tight">{nombre}</b>
         {detalle}
@@ -192,7 +192,7 @@ function Opcion({ nombre, detalle, marcada, onElegir }: { nombre: string; detall
 function Campo({ nombre, etiqueta, error, children }: { nombre: string; etiqueta: string; error?: Fallo; children: ReactNode }) {
   return (
     <div className="grid gap-2">
-      <label htmlFor={nombre} className="font-semibold">{etiqueta}</label>
+      <label htmlFor={nombre} className="font-bold">{etiqueta}</label>
       {children}
       <TextoError nombre={nombre} error={error} />
     </div>

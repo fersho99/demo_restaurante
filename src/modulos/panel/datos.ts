@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sumar } from "@/lib/formato";
 import { limpiarLinea } from "@/lib/texto";
 import { crearFallo, type Resultado } from "@/modulos/personal/resultado";
 
@@ -11,7 +12,10 @@ export type Rango = {
   cocina: { pedidos: number; minutos: number | null; lentos: number; hora_lenta: number | null };
   platillos: { nombre: string; cantidad: number; venta: number }[];
   cancelados: Cuenta; anulados: Cuenta; sin_cobrar: Cuenta; no_vinieron: number;
+  /** Efectivo que salió del cajón. Falta mientras no se aplique su migración. */
+  gastos?: { importe: number; lista: GastoPanel[] };
 };
+export type GastoPanel = { id: string; importe: number; motivo: string; fecha: string; hora: string; quien: string | null; anulado: boolean; anulo: string | null };
 export type Ahora = {
   abiertas: { n: number; saldo: number };
   lentos: { mesa: number | null; folio: number; minutos: number; piezas: number }[];
@@ -23,8 +27,10 @@ export type Ahora = {
 export type MesaPanel = { id: number; numero: number; nombre: string | null; asientos: number | null; zona: string | null; reservable: boolean; activa: boolean };
 /** `dura`: minutos que se aparta una mesa; 0 es todo el turno. `sin_mesa`: reservaciones que no caben en ninguna libre. */
 export type Sala = { zonas: string[]; dura: number; mesas: MesaPanel[]; sin_mesa: number };
-/** `sala` falta mientras no se aplique su migración. */
-export type EstadoPanel = { yo: { nombre: string }; hoy: string; hora: string; ejemplos: boolean; rangos: Rango[]; ahora: Ahora; sala?: Sala };
+/** `mesero` falso: solo caja cobra las mesas. */
+export type QuienCobra = { mesero: boolean; hay_caja: boolean };
+/** `sala` y `cobro` faltan mientras no se apliquen sus migraciones. */
+export type EstadoPanel = { yo: { nombre: string }; hoy: string; hora: string; ejemplos: boolean; rangos: Rango[]; ahora: Ahora; sala?: Sala; cobro?: QuienCobra };
 export type ResultadoPanel = Resultado<EstadoPanel>;
 
 export const falloPanel = crearFallo({
@@ -49,6 +55,7 @@ export const esquemaMesa = z.object({
 export const esquemaAccion = z.discriminatedUnion("tipo", [
   z.object({ tipo: z.literal("mesa"), datos: esquemaMesa }),
   z.object({ tipo: z.literal("apartar"), minutos: z.literal(DURACIONES.map((d) => d.minutos)) }),
+  z.object({ tipo: z.literal("cobro"), mesero: z.boolean() }),
 ]);
 export type Accion = z.input<typeof esquemaAccion>;
 
@@ -60,8 +67,8 @@ const celda = (v: string | number) => {
 /** Un renglón por día. El BOM es para que Excel respete los acentos. */
 export function paraContador(r: Rango, ejemplos: boolean) {
   const filas: (string | number)[][] = [
-    ["Fecha", "Venta en mesas", "Venta para llevar y domicilio", "Venta total", "Cobrado en efectivo", "Cobrado con tarjeta", "Pagado en línea (prueba)"],
-    ...r.por_dia.map((d) => [d.fecha, ...[d.mesas, d.llevar, d.mesas + d.llevar, d.efectivo, d.tarjeta, d.en_linea].map((n) => n.toFixed(2))]),
+    ["Fecha", "Venta en mesas", "Venta para llevar y domicilio", "Venta total", "Cobrado en efectivo", "Cobrado con tarjeta", "Pagado en línea (prueba)", ...(r.gastos ? ["Gastos de caja"] : [])],
+    ...r.por_dia.map((d) => [d.fecha, ...[d.mesas, d.llevar, d.mesas + d.llevar, d.efectivo, d.tarjeta, d.en_linea, ...(r.gastos ? [sumar(r.gastos.lista.filter((g) => g.fecha === d.fecha && !g.anulado).map((g) => g.importe))] : [])].map((n) => n.toFixed(2))]),
   ];
   if (ejemplos) filas.push(["Incluye ventas de ejemplo"]);
   return `\uFEFF${filas.map((f) => f.map(celda).join(",")).join("\r\n")}\r\n`;

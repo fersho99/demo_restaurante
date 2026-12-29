@@ -15,7 +15,7 @@
 @media (max-width: 899px) {
   .foto[data-activa]::after { content: ""; position: absolute; inset: 90% 0 -2px; background: linear-gradient(transparent, var(--oscuro) 92%); }
   :global(body:has([data-resumen])) .portada { bottom: 68px; }
-  :global(body:has([data-resumen])) .plato { bottom: 88px; }
+  :global(body:has([data-resumen])) .plato { bottom: 92px; }
 }
 @media (min-width: 900px) {
   .foto img { object-position: 50% 0; }

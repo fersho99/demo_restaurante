@@ -89,7 +89,7 @@ test("del celular del cliente a la cocina, al mesero y a la mesa", async ({ page
   await expect(listo(page, folio)).toContainText("Avisamos");
   await expect(listo(page, folio).getByRole("button", { name: /^Entregado/ })).toHaveCount(0);
   await expect(ana.getByText("Listo para servir").first()).toBeVisible({ timeout: 8000 });
-  const aviso = luis.locator('[data-aviso="listo"]').filter({ hasText: new RegExp(`Mesa ${m.numero}(?!\\d)`) });
+  const aviso = luis.locator('[data-aviso="listo"]').filter({ hasText: new RegExp(`mesa ${m.numero}(?!\\d)`, "i") });
   await expect(aviso).toBeVisible({ timeout: 8000 });
   expect(await luis.evaluate(() => (window as unknown as { sonidos: number }).sonidos)).toBeGreaterThan(antes);
   await aviso.getByRole("button", { name: /^Servido/ }).click();

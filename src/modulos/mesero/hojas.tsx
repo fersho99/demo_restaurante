@@ -6,8 +6,8 @@ import type { EstadoPlatillo, Platillo } from "@/modulos/menu/tipos";
 import type { FormaPago } from "@/modulos/mesa/datos";
 import { nuevaClave } from "@/modulos/pedido/carrito";
 import { cambiarSonido, useSonido } from "@/modulos/personal/sonido";
-import { Boton } from "@/ui/boton";
-import { Cantidad, Signo } from "@/ui/cantidad";
+import { ACCION, Boton, OPCION } from "@/ui/boton";
+import { Cantidad } from "@/ui/cantidad";
 import { atributos, Campo, Falla, Hoja } from "@/ui/hoja";
 import type { Aviso, CobroHecho, CuentaMesa, EstadoMesero, MesaMesero } from "./datos";
 import type { Mesero } from "./usar-mesero";
@@ -15,8 +15,6 @@ import type { Mesero } from "./usar-mesero";
 export type ProductoMesero = Pick<Platillo, "id" | "nombre" | "disponible" | "precio" | "categoria_nombre">;
 type Comun = { abierta: boolean; onCerrar: () => void };
 type DeMesa = Comun & { mesa: number; mesero: Mesero; cuenta: CuentaMesa };
-
-const OPCION = "flex min-h-14 items-center justify-between gap-4 rounded-xl bg-niebla px-5 py-2 text-lg font-semibold transition-colors duration-150 has-checked:bg-oscuro has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-oscuro has-disabled:opacity-50";
 
 /** Desde un aviso ya viene qué y con qué; si no, el mesero lo elige. */
 export function HojaCobrar({ abierta, onCerrar, mesa, mesero, cuenta: c, aviso, onCobrado }: DeMesa & { aviso?: Aviso; onCobrado: () => void }) {
@@ -47,37 +45,45 @@ export function HojaCobrar({ abierta, onCerrar, mesa, mesero, cuenta: c, aviso, 
   }
   if (desdeAviso && !aviso) {
     return (
-      <Hoja abierta={abierta} titulo={`Cobrar la mesa ${mesa}`} onCerrar={onCerrar}>
-        <div className="grid gap-5">
-          <p role="status" className="text-lg">Este cobro ya se registró o el cliente lo canceló. Revisa la cuenta antes de cobrar.</p>
-          <Boton onClick={onCerrar} className="w-full">Ver la cuenta</Boton>
-        </div>
+      <Hoja abierta={abierta} titulo={`Cobrar la mesa ${mesa}`} onCerrar={onCerrar} pie={<Boton barra onClick={onCerrar}>Ver la cuenta</Boton>}>
+        <p role="status" className="text-lg">Este cobro ya se registró o el cliente lo canceló. Revisa la cuenta antes de cobrar.</p>
       </Hoja>
     );
   }
   return (
-    <Hoja abierta={abierta} titulo={`Cobrar la mesa ${mesa}`} onCerrar={onCerrar}>
-      <form onSubmit={enviar} noValidate className="grid gap-6">
+    <Hoja
+      abierta={abierta}
+      titulo={`Cobrar la mesa ${mesa}`}
+      onCerrar={onCerrar}
+      pie={(
+        <>
+          <Falla>{error}</Falla>
+          <p className="text-suave">Regístralo cuando ya tengas el dinero o la terminal lo apruebe.</p>
+          <Boton barra type="submit" form="f-cobrar" disabled={mesero.ocupado}>{mesero.ocupado ? "Registrando" : <><span>Ya cobré</span><span className="tabular-nums">{pesos(importe)}</span></>}</Boton>
+        </>
+      )}
+    >
+      <form id="f-cobrar" onSubmit={enviar} noValidate className="grid gap-6">
         {aviso ? (
-          <p className="flex items-baseline justify-between gap-4 text-xl font-bold"><span>{aviso.quien ?? "Total"}</span><span className="tabular-nums">{pesos(importe)}</span></p>
+          <p className="flex items-baseline justify-between gap-4 text-[1.875rem] leading-tight font-bold"><span>{aviso.quien ?? "Total"}</span><span className="tabular-nums">{pesos(importe)}</span></p>
         ) : (
-          <fieldset className="grid min-w-0 gap-2">
-            <legend className="mb-2 font-semibold">¿Qué te pagan?</legend>
+          <fieldset className="grid min-w-0">
+            <legend className="mb-2 font-bold">¿Qué te pagan?</legend>
             {[{ id: "todo", nombre: c.cobrado || c.anticipo ? "Todo lo que falta" : "Toda la cuenta", debe: c.saldo }, ...(c.comensales.length > 1 ? c.comensales : []), { id: "otra", nombre: "Otra cantidad", debe: null }].map((o) => (
-              <label key={o.id} className={OPCION}>
+              <label key={o.id} className={`${OPCION} justify-between font-semibold has-disabled:opacity-50`}>
                 <input type="radio" name="que" checked={que === o.id} disabled={o.debe !== null && o.debe <= 0} onChange={() => { setQue(o.id); tocar(); }} className="sr-only" />
                 <span className="min-w-0 break-words">{o.nombre}</span>
                 {o.debe !== null && <span className="tabular-nums">{pesos(o.debe)}</span>}
               </label>
             ))}
-            {que === "otra" && <input className="campo" aria-label="Cantidad a cobrar" inputMode="decimal" autoComplete="off" placeholder={`Hasta ${pesos(c.saldo)}`} maxLength={10} value={otra} onChange={(e) => { setOtra(e.target.value); tocar(); }} />}
+            {que === "otra" && <input className="campo mt-3" aria-label="Cantidad a cobrar" inputMode="decimal" autoComplete="off" placeholder={`Hasta ${pesos(c.saldo)}`} maxLength={10} value={otra} onChange={(e) => { setOtra(e.target.value); tocar(); }} />}
           </fieldset>
         )}
         <fieldset className="min-w-0">
-          <legend className="mb-2 font-semibold">¿Con qué?</legend>
-          <div className="grid grid-cols-2 gap-2.5">
+          <legend className="mb-2 font-bold">¿Con qué?</legend>
+          <div className="grid grid-cols-2">
             {(["efectivo", "tarjeta"] as const).map((f) => (
-              <label key={f} className={`${OPCION} justify-center`}>
+              <label key={f} className={`${OPCION} justify-center font-semibold`}>
                 <input type="radio" name="forma-cobro" checked={forma === f} onChange={() => { setForma(f); tocar(); }} className="sr-only" />
                 {f === "efectivo" ? "Efectivo" : "Tarjeta"}
               </label>
@@ -89,14 +95,9 @@ export function HojaCobrar({ abierta, onCerrar, mesa, mesero, cuenta: c, aviso, 
             <Campo id="recibe" etiqueta="¿Cuánto te dan? (opcional)">
               <input {...atributos("recibe")} inputMode="decimal" autoComplete="off" maxLength={10} value={recibe} onChange={(e) => { setRecibe(e.target.value); setError(""); }} />
             </Campo>
-            {cambio !== null && cambio >= 0 && importe > 0 && <p role="status" className="mt-3 text-xl font-bold">Cambio: {pesos(cambio)}</p>}
+            {cambio !== null && cambio >= 0 && importe > 0 && <p role="status" className="mt-3 text-[1.875rem] leading-tight font-bold">Cambio: {pesos(cambio)}</p>}
           </div>
         )}
-        <Falla>{error}</Falla>
-        <div className="grid gap-3">
-          <Boton type="submit" disabled={mesero.ocupado} className="w-full">{mesero.ocupado ? "Registrando" : `Ya cobré ${pesos(importe)}`}</Boton>
-          <p className="text-center text-suave">Regístralo cuando ya tengas el dinero o la terminal lo apruebe.</p>
-        </div>
       </form>
     </Hoja>
   );
@@ -150,10 +151,10 @@ export function HojaAgregar({ abierta, onCerrar, mesa, mesero, cuenta: c, produc
       titulo={`Agregar a la mesa ${mesa}`}
       onCerrar={onCerrar}
       pie={lineas.length > 0 && (
-        <div className="grid gap-3">
+        <>
           <Falla>{error}</Falla>
-          <Boton onClick={enviar} disabled={mesero.ocupado || lineas.some((l) => !l.disponible)} className="w-full">{mesero.ocupado ? "Enviando" : `Enviar a cocina, ${pesos(total)}`}</Boton>
-        </div>
+          <Boton barra onClick={enviar} disabled={mesero.ocupado || lineas.some((l) => !l.disponible)}>{mesero.ocupado ? "Enviando" : <><span>Enviar a cocina</span><span className="tabular-nums">{pesos(total)}</span></>}</Boton>
+        </>
       )}
     >
       <div className="grid gap-5">
@@ -171,16 +172,16 @@ export function HojaAgregar({ abierta, onCerrar, mesa, mesero, cuenta: c, produc
         {vistos.size === 0 && <p>Ningún platillo se llama así.</p>}
         {[...vistos].map(([categoria, lista]) => (
           <section key={categoria} aria-label={categoria}>
-            <h3 className="mb-1 font-titulo text-xl">{categoria}</h3>
+            <h3 className="mb-1 font-semibold text-suave">{categoria}</h3>
             <ul>
               {lista.map((p) => {
                 const e = elegidos[p.id];
                 return (
                   <li key={p.id} className="py-1.5">
                     <div className="flex min-h-11 items-center justify-between gap-4">
-                      <span className="min-w-0 leading-snug"><span className="font-semibold">{p.nombre}</span> <span className="text-suave tabular-nums">{p.disponible ? pesos(p.precio) : "Agotado"}</span></span>
-                      {e ? <Cantidad valor={e.cantidad} nombre={p.nombre} maximo={p.disponible ? 50 : e.cantidad} onCambio={(d) => cambiar(p.id, { cantidad: e.cantidad + d })} className="w-29 shrink-0 bg-niebla" />
-                        : p.disponible && <button type="button" aria-label={`Agregar ${p.nombre}`} onClick={() => cambiar(p.id, { cantidad: 1 })} className="grid size-11 shrink-0 place-items-center rounded-lg bg-niebla"><Signo mas /></button>}
+                      <span className="min-w-0 text-lg leading-snug"><span className="font-bold">{p.nombre}</span> <span className="text-suave tabular-nums">{p.disponible ? pesos(p.precio) : "Agotado"}</span></span>
+                      {e ? <Cantidad valor={e.cantidad} nombre={p.nombre} maximo={p.disponible ? 50 : e.cantidad} onCambio={(d) => cambiar(p.id, { cantidad: e.cantidad + d })} className="shrink-0 text-acento" />
+                        : p.disponible && <button type="button" aria-label={`Agregar ${p.nombre}`} onClick={() => cambiar(p.id, { cantidad: 1 })} className={`${ACCION} shrink-0`}>Agregar</button>}
                     </div>
                     {e && <input className="campo mt-1.5" aria-label={`Nota para ${p.nombre}`} placeholder="Nota para la cocina" maxLength={200} value={e.notas} onChange={(ev) => cambiar(p.id, { notas: ev.target.value })} />}
                   </li>
@@ -205,8 +206,8 @@ export function HojaCambiar({ abierta, onCerrar, mesa, mesero, cuenta, mesas, on
   return (
     <Hoja abierta={abierta} titulo={`Cambiar la mesa ${mesa}`} onCerrar={onCerrar}>
       <p className="mb-5 text-suave">{libres.length ? "Elige a dónde se pasan. Sus celulares siguen en la misma cuenta; no tienen que escanear otra vez." : "No hay mesas libres."}</p>
-      <ul className="grid grid-cols-4 gap-2.5">
-        {libres.map((m) => <li key={m.id}><button type="button" aria-label={`Pasar a la mesa ${m.numero}`} disabled={mesero.ocupado} onClick={() => cambiar(m)} className="min-h-16 w-full rounded-xl bg-niebla font-titulo text-2xl disabled:opacity-60">{m.numero}</button></li>)}
+      <ul className="grid grid-cols-4">
+        {libres.map((m) => <li key={m.id}><button type="button" aria-label={`Pasar a la mesa ${m.numero}`} disabled={mesero.ocupado} onClick={() => cambiar(m)} className="min-h-16 w-full text-[1.875rem] font-bold hover:bg-niebla disabled:opacity-60">{m.numero}</button></li>)}
       </ul>
       <div className="mt-4"><Falla>{error}</Falla></div>
     </Hoja>
@@ -223,12 +224,10 @@ export function HojaCerrar({ abierta, onCerrar, mesa, mesero, cuenta: c, onCerra
     onCerrada();
   }
   return (
-    <Hoja abierta={abierta} titulo={`¿Cerrar la mesa ${mesa}?`} onCerrar={onCerrar}>
+    <Hoja abierta={abierta} titulo={`¿Cerrar la mesa ${mesa}?`} onCerrar={onCerrar} pie={<><Falla>{error}</Falla><Boton barra onClick={confirmar} disabled={mesero.ocupado}>{conSaldo ? "Cerrar sin cobrar" : "Cerrar mesa"}</Boton></>}>
       <div className="grid gap-5">
         <p className="text-lg">{conSaldo ? `Faltan ${pesos(c.saldo)} por cobrar. Quedará registrado que la cerraste así.` : "Sus celulares ya no podrán pedir en esta cuenta. No se puede volver a abrir."}</p>
-        {porServir > 0 && <p className="text-lg font-semibold">{porServir === 1 ? "Hay un pedido" : `Hay ${porServir} pedidos`} sin marcar como servido.</p>}
-        <Falla>{error}</Falla>
-        <Boton onClick={confirmar} disabled={mesero.ocupado} className="w-full">{conSaldo ? "Cerrar sin cobrar" : "Cerrar mesa"}</Boton>
+        {porServir > 0 && <p className="text-lg font-bold">{porServir === 1 ? "Hay un pedido" : `Hay ${porServir} pedidos`} sin marcar como servido.</p>}
       </div>
     </Hoja>
   );
@@ -242,12 +241,8 @@ export function HojaAnular({ abierta, onCerrar, mesero, cobro }: Comun & { mesa:
     onCerrar();
   }
   return (
-    <Hoja abierta={abierta && !!cobro} titulo="¿Anular este cobro?" onCerrar={onCerrar}>
-      <div className="grid gap-5">
-        <p className="text-lg">{cobro && `Los ${pesos(cobro.importe)} vuelven a quedar por cobrar.`} Si fue con tarjeta, cancélalo también en la terminal.</p>
-        <Falla>{error}</Falla>
-        <Boton onClick={confirmar} disabled={mesero.ocupado || !cobro} className="w-full">Anular cobro</Boton>
-      </div>
+    <Hoja abierta={abierta && !!cobro} titulo="¿Anular este cobro?" onCerrar={onCerrar} pie={<><Falla>{error}</Falla><Boton barra onClick={confirmar} disabled={mesero.ocupado || !cobro}>Anular cobro</Boton></>}>
+      <p className="text-lg">{cobro && `Los ${pesos(cobro.importe)} vuelven a quedar por cobrar.`} Si fue con tarjeta, cancélalo también en la terminal.</p>
     </Hoja>
   );
 }
@@ -262,8 +257,10 @@ export function HojaOpciones({ abierta, onCerrar, estado, onAsignar, onSalir }: 
           Sonar cuando me llamen o algo esté listo
         </label>
         <p className="text-suave">Deja esta pantalla abierta: con el celular bloqueado no llegan los avisos.</p>
-        {estado.yo.encargado && <Boton tono="oscuro" onClick={onAsignar} className="w-full">Asignar mesas</Boton>}
-        <button type="button" onClick={onSalir} className="min-h-11 underline underline-offset-5">Salir de mi cuenta</button>
+        <div className="grid justify-items-start gap-2 text-lg">
+        {estado.yo.encargado && <button type="button" onClick={onAsignar} className={ACCION}>Asignar mesas</button>}
+        <button type="button" onClick={onSalir} className={ACCION}>Salir de mi cuenta</button>
+        </div>
       </div>
     </Hoja>
   );
@@ -283,10 +280,10 @@ export function HojaAsignar({ abierta, onCerrar, estado, mesero }: Comun & { est
             {estado.equipo.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
           </select>
         </Campo>
-        <ul className="grid grid-cols-4 gap-2.5">
+        <ul className="grid grid-cols-4 gap-1">
           {estado.mesas.map((m) => (
             <li key={m.id}>
-              <button type="button" aria-label={`Mesa ${m.numero}`} aria-pressed={persona.mesas.includes(m.id)} disabled={mesero.ocupado} onClick={async () => { const r = await mesero.ejecutar("asignar_mesa", { p_usuario: persona.id, p_mesa: m.id, p_asignar: !persona.mesas.includes(m.id) }); setError(r.ok ? "" : r.mensaje); }} className="min-h-16 w-full rounded-xl bg-niebla font-titulo text-2xl aria-pressed:bg-oscuro aria-pressed:text-white">{m.numero}</button>
+              <button type="button" aria-label={`Mesa ${m.numero}`} aria-pressed={persona.mesas.includes(m.id)} disabled={mesero.ocupado} onClick={async () => { const r = await mesero.ejecutar("asignar_mesa", { p_usuario: persona.id, p_mesa: m.id, p_asignar: !persona.mesas.includes(m.id) }); setError(r.ok ? "" : r.mensaje); }} className="min-h-16 w-full text-[1.875rem] font-bold aria-pressed:bg-oscuro aria-pressed:text-white">{m.numero}</button>
             </li>
           ))}
         </ul>

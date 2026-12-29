@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ACCION } from "@/ui/boton";
 import { cambiarSonido, useAlertas, useSuena } from "@/modulos/personal/sonido";
 import { usePantalla } from "@/modulos/personal/usar-pantalla";
 import { hacer, salirCocina } from "./acciones";
@@ -14,7 +15,7 @@ type Aviso = { texto: string; deshacer?: () => void };
 const QUEDO: Record<Paso, string> = { recibido: "volvió a nuevos", en_cocina: "en preparación", listo: "listo", entregado: "entregado", cancelado: "cancelado" };
 /** Al avanzar, otro botón queda bajo el dedo: un segundo toque inmediato no cuenta. */
 const DOBLE_TOQUE = 500;
-const CLARO = "min-h-13 rounded-xl bg-white px-3 font-semibold shadow-suave sm:px-5";
+const GRANDE = `${ACCION} min-h-14 text-lg`;
 
 const conPedido = (e: EstadoCocina, id: string, cambio: (p: PedidoCocina) => PedidoCocina) => ({ ...e, pedidos: e.pedidos.map((p) => (p.id === id ? cambio(p) : p)) });
 
@@ -45,7 +46,7 @@ export function Pantalla({ inicial, onSalir }: { inicial: EstadoCocina | null; o
       <main role="status" className="mx-auto grid min-h-svh max-w-md content-center justify-items-start gap-5 px-5">
         <h1 className="titulo-2">Cocina</h1>
         <p className="text-lg">{falla?.mensaje ?? (sinConexion ? "Sin conexión. Seguimos intentando." : "Abriendo los pedidos")}</p>
-        {(falla || sinConexion) && <button type="button" onClick={salir} className="min-h-11 underline underline-offset-5">Entrar con otra cuenta</button>}
+        {(falla || sinConexion) && <button type="button" onClick={salir} className={ACCION}>Entrar con otra cuenta</button>}
       </main>
     );
   }
@@ -87,23 +88,23 @@ export function Pantalla({ inicial, onSalir }: { inicial: EstadoCocina | null; o
   const agotados = estado.platillos.filter((p) => !p.disponible).length;
 
   return (
-    <div className="flex min-h-svh flex-col bg-[#e9e6df]">
+    <div className="flex min-h-svh flex-col">
       {sinConexion && <p role="alert" className="sticky top-0 z-20 bg-error px-4 py-3 text-center text-lg font-semibold text-white">Sin conexión. No están llegando pedidos nuevos.</p>}
-      <main className="flex-1 px-4 pb-8 md:px-7">
-        <header className="flex flex-wrap items-center justify-between gap-3 py-4">
-          <h1 className="font-titulo text-[2.5rem] leading-tight">Cocina</h1>
-          <button type="button" onClick={salir} className="min-h-13 px-2 underline underline-offset-5 sm:ml-auto">Salir</button>
-          <div className="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto">
-            <button type="button" onClick={() => { setFallaMenu(""); setAgotar(true); }} className={CLARO}>Se acabó algo{agotados > 0 && ` (${agotados})`}</button>
+      <main className="flex-1 px-5 pb-8 md:px-8">
+        <header className="flex flex-wrap items-center gap-x-9 py-2">
+          <h1 className="mr-auto text-[2.375rem] leading-tight font-bold tracking-[-.02em]">Cocina</h1>
+          <button type="button" onClick={salir} className={`${GRANDE} sm:order-last`}>Salir</button>
+          <div className="flex w-full justify-between gap-x-9 sm:w-auto">
+            <button type="button" onClick={() => { setFallaMenu(""); setAgotar(true); }} className={GRANDE}>Se acabó algo{agotados > 0 && ` (${agotados})`}</button>
             <button
               type="button" onPointerDown={() => { sonaba.current = suena; }}
               onClick={() => { cambiarSonido("cocina", !(sonaba.current ?? suena)); sonaba.current = undefined; }}
-              className={suena ? CLARO : "min-h-13 rounded-xl bg-error px-3 font-semibold text-white sm:px-5"}
+              className={suena ? GRANDE : "min-h-14 bg-acento px-5 text-lg font-bold text-sobre-acento"}
             >{suena ? "Sonido activado" : "Activar sonido"}</button>
           </div>
         </header>
-        {activos.length === 0 && <p className="py-[18svh] text-center font-titulo text-3xl text-balance">No hay pedidos por preparar</p>}
-        <ul aria-label="Pedidos por preparar" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] items-start gap-4 empty:hidden">
+        {activos.length === 0 && <p className="pt-[14svh] text-[clamp(2.375rem,7vw,5rem)] leading-[1.02] font-bold tracking-[-.02em] text-balance">No hay pedidos por preparar</p>}
+        <ul aria-label="Pedidos por preparar" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] items-start gap-x-7 gap-y-9 pt-2 empty:hidden">
           {activos.map((p) => (
             <Comanda key={p.id} pedido={p} onAbrir={() => setAbierto(p.id)} onTachar={(x) => void tachar(p, x)} onAvanzar={(cuando) => avanzar(p, p.estado === "recibido" ? "en_cocina" : "listo", cuando)} />
           ))}
@@ -113,23 +114,23 @@ export function Pantalla({ inicial, onSalir }: { inicial: EstadoCocina | null; o
       <div className="sticky bottom-0 z-10">
         <div aria-live="polite">
           {aviso && (
-            <div className="mx-auto mb-3 flex w-[calc(100%-2rem)] max-w-xl items-center justify-between gap-4 rounded-xl bg-white py-2 pr-2 pl-5 shadow-profunda">
-              <p className="min-w-0 py-2 text-lg leading-snug font-semibold">{aviso.texto}</p>
-              {aviso.deshacer && <button type="button" onClick={aviso.deshacer} className="min-h-12 shrink-0 rounded-lg bg-niebla px-5 font-bold">Deshacer</button>}
+            <div className="flex items-center justify-between gap-5 bg-niebla px-5 py-1.5 md:px-8">
+              <p className="min-w-0 py-2 text-xl leading-snug font-semibold">{aviso.texto}</p>
+              {aviso.deshacer && <button type="button" onClick={aviso.deshacer} className={`${GRANDE} shrink-0`}>Deshacer</button>}
             </div>
           )}
         </div>
         {listos.length > 0 && (
-          <section aria-label="Listos" className="flex items-center gap-5 bg-oscuro pt-3 pb-[max(12px,env(safe-area-inset-bottom))] pl-4 text-white md:gap-8 md:pl-7">
-            <h2 className="font-titulo text-2xl md:text-3xl">Listos</h2>
-            <ul className="flex min-w-0 flex-1 gap-3 overflow-x-auto p-1 pr-4">
+          <section aria-label="Listos" className="flex items-center gap-6 bg-oscuro pt-2 pb-[max(8px,env(safe-area-inset-bottom))] pl-5 text-white md:gap-10 md:pl-8">
+            <h2 className="text-2xl font-bold md:text-[1.875rem]">Listos</h2>
+            <ul className="flex min-w-0 flex-1 gap-10 overflow-x-auto p-1 pr-5">
               {listos.map((p) => (
-                <li key={p.id} data-listo={p.folio} className="flex shrink-0 items-center gap-2 rounded-xl bg-white/10 p-1.5">
-                  <button type="button" onClick={() => setAbierto(p.id)} aria-label={`Ver pedido, ${titulo(p)}, ${quien(p)}`} className="min-h-13 px-3 text-left leading-snug">
+                <li key={p.id} data-listo={p.folio} className="flex shrink-0 items-center gap-5">
+                  <button type="button" onClick={() => setAbierto(p.id)} aria-label={`Ver pedido, ${titulo(p)}, ${quien(p)}`} className="min-h-14 text-left leading-snug">
                     <span className="block text-lg font-bold">{titulo(p)}</span>
                     <span className="block text-white/80">{p.con_mesero ? (p.atienden.length ? `Avisamos a ${p.atienden.join(" y ")}` : "Avisamos a los meseros") : quien(p)}</span>
                   </button>
-                  {!p.con_mesero && <button type="button" onClick={(e) => avanzar(p, "entregado", e.timeStamp)} aria-label={`Entregado, ${titulo(p)}, ${quien(p)}`} className="min-h-13 rounded-lg bg-white px-5 font-bold text-oscuro">Entregado</button>}
+                  {!p.con_mesero && <button type="button" onClick={(e) => avanzar(p, "entregado", e.timeStamp)} aria-label={`Entregado, ${titulo(p)}, ${quien(p)}`} className={GRANDE}>Entregado</button>}
                 </li>
               ))}
             </ul>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { pesos, sumar } from "@/lib/formato";
 import type { EstadoPedido } from "@/modulos/pedido/datos";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton } from "@/ui/boton";
 import { Falla } from "@/ui/hoja";
 import { hace, RenglonAviso } from "./avisos";
 import type { Aviso, CuentaMesa, EstadoMesero, MesaMesero, PedidoMesa } from "./datos";
@@ -24,6 +24,7 @@ export function DetalleMesa({ mesa: m, estado, mesero, productos, onVolver, onIr
   const c = m.cuenta;
   const avisos = estado.avisos.filter((a) => a.mesa_id === m.id);
   const cerrar = () => setHoja(undefined);
+  const cobra = estado.yo.cobra !== false;
   const abrirCobro = (a?: Aviso) => {
     setError("");
     setCobro(a);
@@ -34,14 +35,14 @@ export function DetalleMesa({ mesa: m, estado, mesero, productos, onVolver, onIr
 
   return (
     <>
-      <main className="mx-auto max-w-[680px] px-5 pb-40">
-        <header className="sticky top-0 z-5 -mx-5 flex items-center justify-between gap-4 bg-papel px-5 pt-3 pb-2">
-          <h1 className="font-titulo text-[1.75rem] leading-tight">Mesa {m.numero}</h1>
-          <button type="button" onClick={onVolver} className="min-h-11 shrink-0 font-semibold underline underline-offset-5">Todas las mesas</button>
-        </header>
-        <div className="grid gap-8 pt-3">
+      <main className="pb-30">
+        <header className="sticky top-0 z-5 bg-white"><div className="mx-auto flex max-w-[680px] items-center justify-between gap-4 px-5 pt-3 pb-2">
+          <h1 className="text-[2.375rem] leading-none font-bold tracking-[-.02em]">Mesa {m.numero}</h1>
+          <button type="button" onClick={onVolver} className={`${ACCION} shrink-0`}>Todas las mesas</button>
+        </div></header>
+        {avisos.length > 0 && <ul aria-label="Avisos">{avisos.map((a) => <RenglonAviso key={a.id} aviso={a} mesero={mesero} onCobrar={abrirCobro} onError={setError} conMesa={false} />)}</ul>}
+        <div className="mx-auto grid max-w-[680px] gap-8 px-5 pt-4">
           <Falla>{error}</Falla>
-          {avisos.length > 0 && <ul aria-label="Avisos" className="grid gap-3">{avisos.map((a) => <RenglonAviso key={a.id} aviso={a} mesero={mesero} onCobrar={abrirCobro} onError={setError} conMesa={false} />)}</ul>}
           {!c ? <p className="text-lg">Está libre. Ábrela cuando se sienten, para que puedan pedir desde su celular.</p> : (
             <>
               <p className="text-lg">
@@ -55,42 +56,40 @@ export function DetalleMesa({ mesa: m, estado, mesero, productos, onVolver, onIr
                 </ul>
               ) : <p className="text-lg">Todavía no piden nada.</p>}
               {c.total > 0 && (
-                <section aria-label="Total de la cuenta" className="grid gap-2 rounded-2xl bg-white p-5 text-lg shadow-suave">
+                <section aria-label="Total de la cuenta" className="grid gap-1.5 text-lg">
                   <Fila nombre="Consumo" valor={pesos(c.total)} />
                   {c.anticipo > 0 && <Fila nombre="Anticipo de la reservación" valor={`−${pesos(c.anticipo)}`} />}
                   {c.cobros.map((x) => (
                     <div key={x.id}>
                       <Fila nombre={`Cobrado ${x.forma === "efectivo" ? "en efectivo" : "con tarjeta"}${quien(c, x.comensal)}`} valor={`−${pesos(x.importe)}`} />
-                      {estado.yo.encargado && <button type="button" onClick={() => { setAnular(x.id); setHoja("anular"); }} className="min-h-11 text-base underline underline-offset-5">Anular este cobro</button>}
+                      {estado.yo.encargado && <button type="button" onClick={() => { setAnular(x.id); setHoja("anular"); }} className={`${ACCION} text-base`}>Anular este cobro</button>}
                     </div>
                   ))}
-                  <p className="mt-1 flex justify-between gap-4 text-xl font-bold"><span>{c.saldo > 0 ? "Falta cobrar" : "Todo pagado"}</span><span className="tabular-nums">{pesos(c.saldo)}</span></p>
+                  <p className="mt-1.5 flex items-baseline justify-between gap-4 text-[1.875rem] leading-tight font-bold"><span>{c.saldo > 0 ? "Falta cobrar" : "Todo pagado"}</span><span className="tabular-nums">{pesos(c.saldo)}</span></p>
+                  {!cobra && c.saldo > 0 && <p className="text-suave">Se paga en caja.</p>}
                 </section>
               )}
               <div className="flex flex-wrap gap-x-8">
-                <button type="button" onClick={() => setHoja("cambiar")} className="min-h-11 underline underline-offset-5">Cambiar de mesa</button>
-                {(c.saldo > 0 && estado.yo.encargado) && <button type="button" onClick={() => setHoja("cerrar")} className="min-h-11 underline underline-offset-5">Cerrar sin cobrar</button>}
+                <button type="button" onClick={() => setHoja("cambiar")} className={ACCION}>Cambiar de mesa</button>
+                {(c.saldo > 0 && estado.yo.encargado) && <button type="button" onClick={() => setHoja("cerrar")} className={ACCION}>Cerrar sin cobrar</button>}
               </div>
             </>
           )}
         </div>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-9 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_-10px_rgb(28_25_23/.28)]">
-        <div className="mx-auto flex max-w-[680px] gap-2.5 px-5 py-3">
-          {!c ? (
-            // Con el aviso a la vista, su propio botón ya abre la mesa.
-            <Boton disabled={mesero.ocupado} onClick={async () => { const r = await mesero.ejecutar("abrir_mesa", { p_mesa: m.id }); setError(r.ok ? "" : r.mensaje); }} className="w-full">Abrir mesa {m.numero}</Boton>
-          ) : (
-            <>
-              {/* Lo llamativo es lo que sigue: recién abierta, tomar el pedido; con saldo, cobrar; ya pagada, cerrar. */}
-              <Boton tono={c.total > 0 ? "oscuro" : "acento"} onClick={() => setHoja("agregar")} className={`px-3 ${c.total > 0 ? "flex-1" : "flex-[1.6]"}`}>Agregar</Boton>
-              {c.saldo > 0 ? <Boton onClick={() => abrirCobro()} className="flex-[1.6] px-3">Cobrar {pesos(c.saldo)}</Boton>
-                : c.total > 0 ? <Boton onClick={() => setHoja("cerrar")} className="flex-[1.6] px-3">Cerrar mesa</Boton>
-                : <button type="button" onClick={() => setHoja("cerrar")} className="min-h-13 flex-1 px-3 underline underline-offset-5">Cerrar mesa</button>}
-            </>
-          )}
-        </div>
+      <div className="fixed inset-x-0 bottom-0 z-9 flex">
+        {!c ? (
+          // Con el aviso a la vista, su propio botón ya abre la mesa.
+          <Boton barra disabled={mesero.ocupado} onClick={async () => { const r = await mesero.ejecutar("abrir_mesa", { p_mesa: m.id }); setError(r.ok ? "" : r.mensaje); }}>Abrir mesa {m.numero}</Boton>
+        ) : (
+          <>
+            {/* En rojo va lo que sigue: recién abierta, tomar el pedido; con saldo, cobrar; ya pagada, cerrar. */}
+            <Boton barra tono={c.total > 0 && (cobra || c.saldo <= 0) ? "oscuro" : "acento"} onClick={() => setHoja("agregar")} className={c.total > 0 && (cobra || c.saldo <= 0) ? "w-auto!" : ""}>Agregar</Boton>
+            {c.saldo > 0 ? cobra && <Boton barra onClick={() => abrirCobro()} className="flex-1"><span>Cobrar</span><span className="tabular-nums">{pesos(c.saldo)}</span></Boton>
+              : <Boton barra tono={c.total > 0 ? "acento" : "oscuro"} onClick={() => setHoja("cerrar")} className={c.total > 0 ? "flex-1" : "w-auto! whitespace-nowrap"}>Cerrar mesa</Boton>}
+          </>
+        )}
       </div>
 
       {c && (
@@ -119,11 +118,11 @@ function Pedido({ pedido: p, cuenta, mesero, onError }: { pedido: PedidoMesa; cu
     <li data-pedido={p.folio}>
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="text-xl leading-tight font-bold break-words">{nombre}</h2>
-          <p className={p.estado === "listo" ? "font-semibold text-acento-fuerte" : "text-suave"}>{ESTADOS[p.estado]}{abierto && `, ${hace(p.minutos)}`}</p>
+          <h2 className="text-2xl leading-tight font-bold break-words">{nombre}</h2>
+          <p className={p.estado === "listo" ? "font-bold text-acento" : "text-suave"}>{ESTADOS[p.estado]}{abierto && `, ${hace(p.minutos)}`}</p>
         </div>
         {abierto ? (
-          <button type="button" disabled={mesero.ocupado} aria-label={`Servido: pedido ${p.folio}`} onClick={async () => { const r = await mesero.ejecutar("entregar_pedido", { p_pedido: p.id }); onError(r.ok ? "" : r.mensaje); }} className="min-h-11 shrink-0 rounded-lg bg-niebla px-4 font-semibold disabled:opacity-60">Servido</button>
+          <button type="button" disabled={mesero.ocupado} aria-label={`Servido: pedido ${p.folio}`} onClick={async () => { const r = await mesero.ejecutar("entregar_pedido", { p_pedido: p.id }); onError(r.ok ? "" : r.mensaje); }} className={`${ACCION} shrink-0 text-lg`}>Servido</button>
         ) : <span className={`font-bold tabular-nums ${p.estado === "cancelado" ? "line-through" : ""}`}>{pesos(sumar(p.partidas.map((x) => x.importe)))}</span>}
       </div>
       <ul className={`mt-2 grid gap-1.5 leading-snug ${p.estado === "cancelado" ? "text-suave line-through" : ""}`}>

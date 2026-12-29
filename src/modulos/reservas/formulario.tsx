@@ -7,7 +7,7 @@ import { pesos } from "@/lib/formato";
 import { enlaceWhatsApp } from "@/lib/whatsapp";
 import { PagoSimulado, type Respuesta } from "@/modulos/pago/simulado";
 import { hora12, type Horario } from "@/modulos/sucursal/horario";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton } from "@/ui/boton";
 import { enviarReserva } from "./acciones";
 import { type FalloReserva, mensajeReserva, MAXIMO_PERSONAS, type ReservaHecha, type ResultadoReserva, textoPersonas } from "./datos";
 import { fechaEn, fechaLarga, horasPara, libresEn, type LugaresDelDia, sumarDias } from "./horas";
@@ -18,7 +18,7 @@ const CAMBIO = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, 
 const sinCambios = () => () => {};
 const espera = (ms: number) => new Promise((listo) => setTimeout(listo, ms));
 
-/** El formulario y su confirmación comparten la tarjeta. */
+/** El formulario y su confirmación comparten el lugar. */
 export function FormularioReserva(props: Props) {
   const [hecha, setHecha] = useState<ReservaHecha>();
   return (
@@ -44,7 +44,7 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
   const horas = fecha ? horasPara(fecha, horarios, zonaHoraria) : undefined;
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<FalloReserva>();
-  /** Con valor, la tarjeta muestra el pago en lugar de los datos. El total lo dice la base. */
+  /** Con valor, se muestra el pago en lugar de los datos. El total lo dice la base. */
   const [anticipo, setAnticipo] = useState<{ total: number; personas: number }>();
   const [tarjeta, setTarjeta] = useState<Respuesta>("aprobado");
   const tituloPago = useRef<HTMLHeadingElement>(null);
@@ -169,15 +169,15 @@ function Formulario({ telefono, zonas, zonaHoraria, horarios, conAnticipo, condi
       {anticipo && (
         <>
           <div>
-            <h3 ref={tituloPago} tabIndex={-1} className="scroll-mt-28 font-titulo text-3xl leading-tight outline-none lg:text-4xl">Paga tu anticipo</h3>
+            <h3 ref={tituloPago} tabIndex={-1} className="scroll-mt-28 font-titulo text-[2.1875rem] leading-[1.05] outline-none lg:text-5xl">Paga tu anticipo</h3>
             <p className="mt-2 text-lg text-suave">{pesos(anticipo.total)} por {textoPersonas(anticipo.personas)}. {condiciones}</p>
           </div>
           <PagoSimulado elegida={tarjeta} onElegir={setTarjeta} deshabilitado={enviando} />
         </>
       )}
-      {error && !fallas && <p role="alert" tabIndex={-1} data-error className="rounded-lg bg-error/10 p-4 font-semibold text-error">{error.mensaje}</p>}
-      <Boton type="submit" disabled={enviando} className="w-full">{anticipo ? (enviando ? "Procesando el pago" : `Pagar ${pesos(anticipo.total)}`) : enviando ? "Revisando tu reservación" : conAnticipo ? "Continuar al anticipo" : "Reservar mesa"}</Boton>
-      {anticipo && <button type="button" disabled={enviando} onClick={() => { setError(undefined); setAnticipo(undefined); }} className="min-h-11 justify-self-center underline underline-offset-5 disabled:opacity-60">Cambiar mis datos</button>}
+      {error && !fallas && <p role="alert" tabIndex={-1} data-error className="text-lg leading-snug font-bold text-error outline-none">{error.mensaje}</p>}
+      <Boton type="submit" disabled={enviando} className="orilla">{anticipo ? (enviando ? "Procesando el pago" : `Pagar ${pesos(anticipo.total)}`) : enviando ? "Revisando tu reservación" : conAnticipo ? "Continuar al anticipo" : "Reservar mesa"}</Boton>
+      {anticipo && <button type="button" disabled={enviando} onClick={() => { setError(undefined); setAnticipo(undefined); }} className={`${ACCION} justify-self-start`}>Cambiar mis datos</button>}
     </form>
   );
 }
@@ -191,26 +191,22 @@ function Confirmacion({ reserva: r, negocio, whatsapp, condiciones, onOtra }: Pr
   const datos = [["A nombre de", r.nombre], ["Personas", textoPersonas(r.personas)], ["Fecha", fechaLarga(r.fecha)], ["Hora", hora12(r.hora)], ["Zona preferida", r.zona], ...(r.anticipo ? [["Anticipo simulado", pesos(r.anticipo)]] : [])];
   return (
     <div className="grid gap-6 py-4">
-      <svg viewBox="0 0 48 48" aria-hidden className="size-14 fill-none stroke-sobre-acento stroke-[3.5] [stroke-linecap:round] [stroke-linejoin:round]">
-        <circle cx="24" cy="24" r="24" className="fill-acento stroke-none" />
-        <m.path d="M14.5 24.5l6.5 6.5 12.5-14" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.2, ease: "easeOut" }} />
-      </svg>
       <div>
-        <h3 ref={titulo} tabIndex={-1} className="scroll-mt-28 font-titulo text-3xl leading-tight outline-none lg:text-4xl">Recibimos tu reservación</h3>
+        <h3 ref={titulo} tabIndex={-1} className="scroll-mt-28 font-titulo text-[2.1875rem] leading-[1.05] outline-none lg:text-5xl">Recibimos tu reservación</h3>
         <p className="mt-2 text-lg text-suave">Es la número {r.folio}. Falta que el restaurante la confirme.</p>
       </div>
-      <dl className="grid gap-3 rounded-2xl bg-papel p-5 text-lg">
+      <dl className="grid gap-3 text-lg">
         {datos.map(([nombre, valor]) => (
           <div key={nombre} className="flex justify-between gap-6">
             <dt className="text-suave">{nombre}</dt>
-            <dd className="text-right font-semibold first-letter:uppercase">{valor}</dd>
+            <dd className="text-right font-bold first-letter:uppercase">{valor}</dd>
           </div>
         ))}
       </dl>
       {r.anticipo > 0 && condiciones && <p className="text-lg">{condiciones}</p>}
-      <div className="grid gap-2">
-        <Boton href={enlaceWhatsApp(whatsapp, mensajeReserva(r, negocio))} target="_blank" rel="noopener noreferrer" className="w-full">Confirmar por WhatsApp</Boton>
-        <button type="button" onClick={onOtra} className="min-h-11 underline underline-offset-5">Hacer otra reservación</button>
+      <div className="grid gap-3">
+        <Boton href={enlaceWhatsApp(whatsapp, mensajeReserva(r, negocio))} target="_blank" rel="noopener noreferrer" className="orilla">Confirmar por WhatsApp</Boton>
+        <button type="button" onClick={onOtra} className={`${ACCION} justify-self-start`}>Hacer otra reservación</button>
       </div>
     </div>
   );
@@ -221,7 +217,7 @@ type Fallas = Record<string, string> | undefined;
 function Campo({ nombre, etiqueta, fallas, children }: { nombre: string; etiqueta: string; fallas: Fallas; children: ReactNode }) {
   return (
     <div className="grid min-w-0 content-start gap-2">
-      <label htmlFor={`reserva-${nombre}`} className="font-semibold">{etiqueta}</label>
+      <label htmlFor={`reserva-${nombre}`} className="font-bold">{etiqueta}</label>
       {children}
       <TextoError nombre={nombre} fallas={fallas} />
     </div>
@@ -233,10 +229,10 @@ type OpcionesProps = { nombre: string; titulo: string; fallas: Fallas; className
 function Opciones({ nombre, titulo, fallas, className, opciones }: OpcionesProps) {
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-2 font-semibold">{titulo}</legend>
-      <div className={`grid gap-2 ${className}`}>
+      <legend className="mb-2 font-bold">{titulo}</legend>
+      <div className={`grid ${className}`}>
         {opciones.map((o) => (
-          <label key={o.valor} className="grid min-h-13 cursor-pointer place-items-center rounded-lg bg-niebla px-2 text-center font-semibold transition-colors duration-150 has-checked:bg-oscuro has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-oscuro">
+          <label key={o.valor} className="grid min-h-15 cursor-pointer place-items-center bg-niebla px-2 text-center text-lg font-semibold transition-colors duration-150 has-checked:bg-oscuro has-checked:text-white has-focus-visible:outline-3 has-focus-visible:-outline-offset-3 has-focus-visible:outline-acento">
             <input type="radio" name={nombre} value={o.valor} aria-label={o.leido} data-falla={!!fallas?.[nombre] || undefined} aria-describedby={fallas?.[nombre] ? `reserva-${nombre}-error` : undefined} className="sr-only" />
             {o.texto}
           </label>

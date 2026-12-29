@@ -1,54 +1,29 @@
 import Image from "next/image";
-import { Accion, type Pedir } from "./accion";
+import type { Pedir } from "./accion";
 import { Atenuado } from "./atenuado";
-import { Precio } from "./precio";
+import { DeLado, Texto } from "./renglones";
 import type { Platillo } from "./tipos";
 
-const FOTO = "object-cover";
-
-/** Los dos primeros en grande; los demás, en tarjetas horizontales. */
+/** Los platillos de la casa: el primero con foto de orilla a orilla; después, dos en texto y uno con foto de lado. */
 export function Cortes({ platillos, ...pedir }: Pedir & { platillos: Platillo[] }) {
-  const resto = platillos.slice(2);
   return (
-    <>
-      <ul className="grid gap-12 md:grid-cols-2 md:gap-x-8 lg:gap-x-12">
-        {platillos.slice(0, 2).map((p) => (
-          <li key={p.id} className="flex flex-col">
-            {p.imagen_url && (
-              <Atenuado platillo={p} className="relative aspect-4/3 overflow-hidden rounded-2xl shadow-suave">
-                <Image src={p.imagen_url} alt={p.imagen_alt || p.nombre} fill quality={55} sizes="(min-width: 768px) 50vw, 100vw" className={FOTO} />
+    <ul className="grid gap-x-20 gap-y-6.5 lg:grid-cols-2 lg:gap-y-16">
+      {platillos.map((p, i) => {
+        if (i === 0 && p.imagen_url) {
+          return (
+            <li key={p.id} className="lg:col-span-2 lg:grid lg:grid-cols-[1.5fr_1fr] lg:items-end lg:gap-14">
+              <Atenuado platillo={p} className="relative -mx-5 mb-4.5 aspect-3/2 overflow-hidden md:-mx-10 lg:mr-0 lg:mb-0">
+                <Image src={p.imagen_url} alt={p.imagen_alt || p.nombre} fill quality={55} sizes="(min-width: 1024px) 60vw, 100vw" className="object-cover" />
               </Atenuado>
-            )}
-            <h4 className="mt-6 font-titulo text-[1.625rem] leading-tight lg:mt-8 lg:text-4xl">{p.nombre}</h4>
-            <p className="mt-2 mb-4 max-w-[46ch] leading-snug text-pretty text-suave lg:text-lg">{p.descripcion}</p>
-            <div className="mt-auto flex items-center justify-between gap-4">
-              <span className="text-2xl font-bold"><Precio inicial={p} /></span>
-              <Accion platillo={p} {...pedir} />
-            </div>
-          </li>
-        ))}
-      </ul>
-      {resto.length > 0 && (
-        <ul className="mt-14 grid gap-5 lg:mt-20 lg:grid-cols-2 lg:gap-8">
-          {resto.map((p) => (
-            <li key={p.id} className="grid grid-cols-[96px_1fr] items-center gap-4 rounded-2xl bg-white p-3 shadow-suave sm:grid-cols-[148px_1fr] sm:gap-6 sm:p-4">
-              {p.imagen_url && (
-                <Atenuado platillo={p} className="relative aspect-square self-start overflow-hidden rounded-xl">
-                  <Image src={p.imagen_url} alt={p.imagen_alt || p.nombre} fill quality={55} sizes="200px" className={FOTO} />
-                </Atenuado>
-              )}
-              <div className={p.imagen_url ? "" : "col-span-full"}>
-                <h4 className="text-lg leading-tight font-bold lg:text-xl">{p.nombre}</h4>
-                <p className="mt-1 mb-3 leading-snug text-pretty text-suave">{p.descripcion}</p>
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                  <span className="text-lg font-bold"><Precio inicial={p} /></span>
-                  <Accion platillo={p} compacta {...pedir} />
-                </div>
-              </div>
+              <Texto platillo={p} grande {...pedir} />
             </li>
-          ))}
-        </ul>
-      )}
-    </>
+          );
+        }
+        if (i && i % 3 === 0 && p.imagen_url) {
+          return <li key={p.id} className="max-lg:mt-1 lg:col-span-2"><DeLado platillo={p} volteado={i % 2 === 0} {...pedir} /></li>;
+        }
+        return <li key={p.id}><Texto platillo={p} {...pedir} /></li>;
+      })}
+    </ul>
   );
 }

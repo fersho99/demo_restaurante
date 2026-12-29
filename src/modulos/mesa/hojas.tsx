@@ -4,7 +4,7 @@ import Image from "next/image";
 import { type FormEvent, useRef, useState } from "react";
 import { pesos } from "@/lib/formato";
 import { nuevaClave } from "@/modulos/pedido/carrito";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton, OPCION } from "@/ui/boton";
 import { Cantidad } from "@/ui/cantidad";
 import { atributos, Campo, Falla, Hoja } from "@/ui/hoja";
 import { enviarComanda, pedirAyuda, pedirCuenta, unirse, usarReservacion } from "./acciones";
@@ -28,25 +28,22 @@ export function HojaWifi({ abierta, onCerrar, wifi }: Comun & { wifi: NonNullabl
     }
   }
   return (
-    <Hoja abierta={abierta} titulo="Wi-Fi" onCerrar={onCerrar}>
+    <Hoja abierta={abierta} titulo="Wi-Fi" onCerrar={onCerrar} pie={wifi.clave && <Boton barra onClick={copiar}>{copiada ? "Contraseña copiada" : "Copiar contraseña"}</Boton>}>
       <dl className="grid gap-5">
         <div>
           <dt className="text-suave">Red</dt>
-          <dd className="text-xl font-bold break-words">{wifi.red}</dd>
+          <dd className="text-2xl leading-tight font-bold break-words">{wifi.red}</dd>
         </div>
         {wifi.clave && (
           <div>
             <dt className="text-suave">Contraseña</dt>
             {/* Sin la letra de los títulos: su cero parece una "o". */}
-            <dd id="clave-wifi" className="text-[1.75rem] leading-tight font-bold break-all select-all">{wifi.clave}</dd>
+            <dd id="clave-wifi" className="text-[2.1875rem] leading-tight font-bold break-all select-all">{wifi.clave}</dd>
           </div>
         )}
       </dl>
       {wifi.clave ? (
-        <>
-          <Boton onClick={copiar} className="mt-6 w-full">{copiada ? "Contraseña copiada" : "Copiar contraseña"}</Boton>
-          <p role="status" className="mt-3 text-suave">{copiada === false ? "Mantén presionada la contraseña para copiarla." : "Abre los ajustes de Wi-Fi de tu celular, elige la red y pégala."}</p>
-        </>
+        <p role="status" className="mt-5 text-suave">{copiada === false ? "Mantén presionada la contraseña para copiarla." : "Abre los ajustes de Wi-Fi de tu celular, elige la red y pégala."}</p>
       ) : <p className="mt-5 text-suave">Es una red abierta. Elígela en los ajustes de Wi-Fi de tu celular.</p>}
     </Hoja>
   );
@@ -74,8 +71,8 @@ export function HojaUnirse({ abierta, onCerrar, codigo, mesa, onUnido }: ConMesa
   }
   const falla = error?.campos?.nombre;
   return (
-    <Hoja abierta={abierta} titulo="¿Cómo te llamas?" onCerrar={onCerrar}>
-      <form onSubmit={enviar} noValidate className="grid gap-5">
+    <Hoja abierta={abierta} titulo="¿Cómo te llamas?" onCerrar={onCerrar} pie={<Boton barra type="submit" form="f-unirse" disabled={mesa.ocupado}>{mesa.ocupado ? "Entrando" : "Entrar a la cuenta"}</Boton>}>
+      <form id="f-unirse" onSubmit={enviar} noValidate className="grid gap-5">
         <p className="text-suave">
           {nombres.length ? `${lista(nombres)} ya ${nombres.length > 1 ? "están" : "está"} en la cuenta de la mesa ${estado.mesa}. Todos ven lo que se va pidiendo.` : `Con tu nombre sabemos qué pidió cada quien en la mesa ${estado.mesa}.`}
         </p>
@@ -83,7 +80,6 @@ export function HojaUnirse({ abierta, onCerrar, codigo, mesa, onUnido }: ConMesa
           <input {...atributos("nombre-comensal", falla)} name="nombre" autoComplete="given-name" autoCapitalize="words" enterKeyHint="go" maxLength={40} />
         </Campo>
         {!falla && <Falla>{error?.mensaje}</Falla>}
-        <Boton type="submit" disabled={mesa.ocupado} className="w-full">{mesa.ocupado ? "Entrando" : "Entrar a la cuenta"}</Boton>
         <p className="text-suave">Al entrar aceptas el <a href="/aviso-de-privacidad" target="_blank" className="underline underline-offset-4">aviso de privacidad</a>.</p>
       </form>
     </Hoja>
@@ -102,8 +98,8 @@ export function HojaReservacion({ abierta, onCerrar, codigo, mesa, onLista }: Co
     if (r.campos) document.getElementById(r.campos.folio ? "folio" : "ultimos")?.focus();
   }
   return (
-    <Hoja abierta={abierta} titulo="Usar mi reservación" onCerrar={onCerrar}>
-      <form onSubmit={enviar} noValidate className="grid gap-5">
+    <Hoja abierta={abierta} titulo="Usar mi reservación" onCerrar={onCerrar} pie={<Boton barra type="submit" form="f-reservacion" disabled={mesa.ocupado}>{mesa.ocupado ? "Buscando" : "Usar reservación"}</Boton>}>
+      <form id="f-reservacion" onSubmit={enviar} noValidate className="grid gap-5">
         <p className="text-suave">Si pagaste un anticipo, se descuenta de la cuenta. Sirve solo el día reservado y una vez.</p>
         <Campo id="folio" etiqueta="Número de reservación" falla={error?.campos?.folio}>
           <input {...atributos("folio", error?.campos?.folio)} name="folio" inputMode="numeric" autoComplete="off" maxLength={12} />
@@ -112,7 +108,6 @@ export function HojaReservacion({ abierta, onCerrar, codigo, mesa, onLista }: Co
           <input {...atributos("ultimos", error?.campos?.telefono)} name="telefono" inputMode="numeric" autoComplete="off" maxLength={4} />
         </Campo>
         {!error?.campos && <Falla>{error?.mensaje}</Falla>}
-        <Boton type="submit" disabled={mesa.ocupado} className="w-full">{mesa.ocupado ? "Buscando" : "Usar reservación"}</Boton>
       </form>
     </Hoja>
   );
@@ -127,14 +122,15 @@ export function HojaAyuda({ abierta, onCerrar, codigo, mesa }: ConMesa) {
   }
   return (
     <Hoja abierta={abierta} titulo="¿En qué te ayudamos?" onCerrar={onCerrar}>
-      <ul className="grid gap-2.5">
+      <ul className="-mx-5 md:-mx-8">
         {(Object.keys(MOTIVOS) as Motivo[]).map((m) => {
           const aviso = mesa.estado.avisos.find((a) => a.motivo === m);
           return (
             <li key={m}>
-              <button type="button" disabled={!!aviso || mesa.ocupado} onClick={() => pedir(m)} className={`min-h-16 w-full rounded-xl px-5 py-3 text-left text-lg leading-snug font-semibold transition-colors duration-150 ${aviso ? "bg-oscuro text-white" : "bg-niebla hover:bg-oscuro/12"}`}>
+              <button type="button" disabled={!!aviso || mesa.ocupado} onClick={() => pedir(m)} className={`flex min-h-17 w-full items-center justify-between gap-5 px-5 py-2.5 text-left text-xl leading-tight font-bold md:px-8 ${aviso ? "bg-oscuro text-white" : "hover:bg-niebla"}`}>
                 {MOTIVOS[m]}
-                {aviso && <span className="block text-base font-normal">{aviso.estado === "en_camino" ? "Tu mesero ya va en camino" : "Avisamos a tu mesero"}</span>}
+                {aviso && <span className="text-right text-base font-normal">{aviso.estado === "en_camino" ? "Tu mesero ya va en camino" : "Avisamos a tu mesero"}</span>}
+                {!aviso && <span aria-hidden className="text-base underline decoration-2 underline-offset-5">Pedir</span>}
               </button>
             </li>
           );
@@ -153,22 +149,22 @@ export function HojaPlatillo({ abierta, onCerrar, producto: p, cantidad, puedePe
       titulo={p.nombre}
       onCerrar={onCerrar}
       pie={puedePedir && p.disponible && (cantidad ? (
-        <div className="flex gap-3">
-          <Cantidad valor={cantidad} nombre={p.nombre} maximo={50} onCambio={onCambio} className="h-13 flex-1 bg-niebla" />
-          <Boton onClick={onCerrar} className="flex-1">Listo</Boton>
-        </div>
-      ) : <Boton onClick={onAgregar} className="w-full">Agregar a mi pedido</Boton>)}
+        <>
+          <div className="flex items-center justify-between text-lg"><span>En tu pedido</span><Cantidad valor={cantidad} nombre={p.nombre} maximo={50} onCambio={onCambio} className="text-acento" /></div>
+          <Boton barra onClick={onCerrar}>Listo</Boton>
+        </>
+      ) : <Boton barra onClick={onAgregar}><span>Agregar a mi pedido</span><span className="tabular-nums">{pesos(p.precio)}</span></Boton>)}
     >
       {p.imagen_url && (
-        <div className="relative aspect-4/3 overflow-hidden rounded-2xl bg-niebla">
+        <div className="relative -mx-5 aspect-4/3 bg-niebla md:-mx-8">
           <Image src={p.imagen_url} alt={p.imagen_alt || p.nombre} fill sizes="(min-width: 600px) 520px, 100vw" quality={70} className={`object-cover ${p.disponible ? "" : "opacity-45 grayscale"}`} />
         </div>
       )}
-      <p className="mt-5 text-xl font-bold tabular-nums">
+      <p className="mt-5 font-titulo text-[2.1875rem] leading-none tabular-nums">
         {p.disponible ? pesos(p.precio) : "Agotado"}
         {p.disponible && p.precio < p.precio_regular && <s className="ml-2.5 font-normal text-suave"><span className="sr-only">antes </span>{pesos(p.precio_regular)}</s>}
       </p>
-      {p.descripcion && <p className="mt-2 text-lg">{p.descripcion}</p>}
+      {p.descripcion && <p className="mt-3 text-lg leading-snug">{p.descripcion}</p>}
     </Hoja>
   );
 }
@@ -192,32 +188,32 @@ export function HojaComanda({ abierta, onCerrar, codigo, mesa, onEnviada }: ConM
       titulo="Tu pedido"
       onCerrar={onCerrar}
       pie={lineas.length > 0 && (
-        <div className="grid gap-3">
-          <p className="flex items-baseline justify-between text-[1.375rem] font-bold" data-total>
+        <>
+          <p className="flex items-baseline justify-between text-[1.75rem] leading-tight font-bold" data-total>
             <span>Total <span className="text-base font-normal text-suave">{piezas === 1 ? "1 platillo" : `${piezas} platillos`}</span></span>
             <span className="tabular-nums">{pesos(subtotal)}</span>
           </p>
           <Falla>{error?.mensaje}</Falla>
-          <Boton onClick={enviar} disabled={ocupado || agotados} className="w-full">{ocupado ? "Enviando" : "Enviar a cocina"}</Boton>
-        </div>
+          <Boton barra onClick={enviar} disabled={ocupado || agotados}>{ocupado ? "Enviando" : "Enviar a cocina"}</Boton>
+        </>
       )}
     >
       {lineas.length === 0 && <p className="pb-4 text-lg">Todavía no eliges nada.</p>}
-      <ul className="grid gap-7 pb-2">
+      <ul className="grid gap-8 pb-2">
         {lineas.map((l) => (
           <li key={l.id} data-renglon={l.nombre} className="flex gap-4">
-            <div className={`relative size-20 shrink-0 overflow-hidden rounded-xl bg-niebla ${l.disponible ? "" : "opacity-50 grayscale"}`}>
-              {l.imagen_url && <Image src={l.imagen_url} alt="" fill sizes="80px" quality={55} className="object-cover" />}
+            <div className={`relative size-24 shrink-0 bg-niebla ${l.disponible ? "" : "opacity-50 grayscale"}`}>
+              {l.imagen_url && <Image src={l.imagen_url} alt="" fill sizes="96px" quality={55} className="object-cover" />}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="flex justify-between gap-3 text-lg leading-tight font-bold">
+              <p className="flex justify-between gap-3 text-xl leading-tight font-bold">
                 <span className="min-w-0">{l.nombre}</span>
                 <span className="tabular-nums">{l.disponible ? pesos(l.importe) : "Se agotó"}</span>
               </p>
               {l.disponible ? (
                 <>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1">
-                    <Cantidad valor={l.cantidad} nombre={l.nombre} maximo={50} onCambio={(d) => mesa.cambiarCantidad(l.id, d)} className="w-29 bg-niebla" />
+                  <div className="mt-1 flex flex-wrap items-center gap-x-7 gap-y-1">
+                    <Cantidad valor={l.cantidad} nombre={l.nombre} maximo={50} onCambio={(d) => mesa.cambiarCantidad(l.id, d)} />
                     {(varios || l.compartida) && (
                       <label className="flex min-h-11 items-center gap-2.5">
                         <input type="checkbox" checked={l.compartida} onChange={(e) => mesa.editarLinea(l.id, { compartida: e.target.checked })} className="size-6 accent-oscuro" />
@@ -231,7 +227,7 @@ export function HojaComanda({ abierta, onCerrar, codigo, mesa, onEnviada }: ConM
                   </details>
                 </>
               ) : (
-                <button type="button" onClick={() => mesa.cambiarCantidad(l.id, -l.cantidad)} className="mt-2.5 h-11 rounded-lg bg-niebla px-5 font-semibold">Quitar</button>
+                <button type="button" onClick={() => mesa.cambiarCantidad(l.id, -l.cantidad)} className={ACCION}>Quitar</button>
               )}
             </div>
           </li>
@@ -272,14 +268,18 @@ export function HojaPagar({ abierta, onCerrar, onAvisado, codigo, mesa, cuenta: 
     setError(r);
     if (r.campos?.pagaCon) pagaCon.current?.focus();
   }
-  const opcion = "flex min-h-16 items-center justify-between gap-4 rounded-xl bg-niebla px-5 py-2.5 text-lg font-semibold transition-colors duration-150 has-checked:bg-oscuro has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-oscuro has-disabled:opacity-50";
+  const opcion = `${OPCION} justify-between font-semibold has-disabled:opacity-50`;
   return (
-    <Hoja abierta={abierta} titulo="Quiero pagar" onCerrar={onCerrar}>
-      <form onSubmit={enviar} noValidate className="grid gap-7">
+    <Hoja abierta={abierta} titulo="Quiero pagar" onCerrar={onCerrar} pie={<>
+        {!error?.campos && <Falla>{error?.mensaje}</Falla>}
+        <p className="text-suave">{c.en_caja ? "Aquí no se cobra nada. Pasas a pagar a la caja." : "Aquí no se cobra nada. Pagas en la mesa."}</p>
+        <Boton barra type="submit" form="f-pagar" disabled={mesa.ocupado || importe <= 0}><span>{mesa.ocupado ? "Avisando" : c.en_caja ? "Avisar a la caja" : "Avisar a mi mesero"}</span><span className="tabular-nums">{pesos(importe)}</span></Boton>
+      </>}>
+      <form id="f-pagar" onSubmit={enviar} noValidate className="grid gap-7">
         {solo ? (
-          <p className="flex items-baseline justify-between gap-4 text-xl font-bold"><span>{opciones[0]!.texto}</span><span className="tabular-nums">{pesos(libre)}</span></p>
-        ) : <fieldset className="grid min-w-0 gap-2.5">
-          <legend className="mb-2 font-semibold">¿Qué vas a pagar?</legend>
+          <p className="flex items-baseline justify-between gap-4 text-[1.75rem] leading-tight font-bold"><span>{opciones[0]!.texto}</span><span className="tabular-nums">{pesos(libre)}</span></p>
+        ) : <fieldset className="grid min-w-0">
+          <legend className="mb-2 font-bold">¿Qué vas a pagar?</legend>
           {opciones.map((o) => (
             <label key={o.valor} className={opcion}>
               <input type="radio" name="alcance" checked={alcance === o.valor} disabled={o.importe <= 0} onChange={() => { setAlcance(o.valor); setError(undefined); }} className="sr-only" />
@@ -288,9 +288,9 @@ export function HojaPagar({ abierta, onCerrar, onAvisado, codigo, mesa, cuenta: 
             </label>
           ))}
           {alcance === "iguales" && (
-            <div className="flex items-center justify-between gap-4 pl-5">
+            <div className="flex items-center justify-between gap-4 pt-2">
               <span>¿Entre cuántas personas?</span>
-              <div className="flex items-center rounded-lg bg-niebla font-bold">
+              <div className="-mr-3 flex items-center text-xl font-bold">
                 <button type="button" aria-label="Una persona menos" disabled={partes <= 2} onClick={() => setElegidas(partes - 1)} className="size-11 text-xl disabled:opacity-40">−</button>
                 <span aria-live="polite" className="min-w-7 text-center tabular-nums">{partes}</span>
                 <button type="button" aria-label="Una persona más" disabled={partes >= 30} onClick={() => setElegidas(partes + 1)} className="size-11 text-xl disabled:opacity-40">+</button>
@@ -299,8 +299,8 @@ export function HojaPagar({ abierta, onCerrar, onAvisado, codigo, mesa, cuenta: 
           )}
         </fieldset>}
         <fieldset className="min-w-0">
-          <legend className="mb-2 font-semibold">¿Con qué?</legend>
-          <div className="grid grid-cols-2 gap-2.5">
+          <legend className="mb-2 font-bold">¿Con qué?</legend>
+          <div className="grid grid-cols-2">
             {(["efectivo", "tarjeta"] as const).map((f) => (
               <label key={f} className={`${opcion} justify-center`}>
                 <input type="radio" name="forma" checked={forma === f} onChange={() => { setForma(f); setError(undefined); }} className="sr-only" />
@@ -308,18 +308,13 @@ export function HojaPagar({ abierta, onCerrar, onAvisado, codigo, mesa, cuenta: 
               </label>
             ))}
           </div>
-          {error?.campos?.forma && <p role="alert" className="mt-2 font-semibold text-error">{error.campos.forma}</p>}
+          {error?.campos?.forma && <p role="alert" className="mt-2 font-bold text-error">{error.campos.forma}</p>}
         </fieldset>
         {forma === "efectivo" && (
           <Campo id="paga-con" etiqueta="¿Con cuánto pagas? (opcional)" falla={error?.campos?.pagaCon}>
-            <input ref={pagaCon} {...atributos("paga-con", error?.campos?.pagaCon)} inputMode="decimal" onChange={() => error && setError(undefined)} autoComplete="off" placeholder="Para llevarte cambio" maxLength={10} />
+            <input ref={pagaCon} {...atributos("paga-con", error?.campos?.pagaCon)} inputMode="decimal" onChange={() => error && setError(undefined)} autoComplete="off" placeholder={c.en_caja ? "Para tener listo tu cambio" : "Para llevarte cambio"} maxLength={10} />
           </Campo>
         )}
-        {!error?.campos && <Falla>{error?.mensaje}</Falla>}
-        <div className="grid gap-3">
-          <Boton type="submit" disabled={mesa.ocupado || importe <= 0} className="w-full">{mesa.ocupado ? "Avisando" : "Avisar a mi mesero"}</Boton>
-          <p className="text-center text-suave">Aquí no se cobra nada. Pagas en la mesa.</p>
-        </div>
       </form>
     </Hoja>
   );

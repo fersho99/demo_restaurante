@@ -28,7 +28,7 @@ export async function sql(consulta: string) {
 export const agregar = (page: Page, nombre: string) => page.locator("#menu").getByRole("button", { name: `Agregar ${nombre}`, exact: true }).click();
 
 export async function abrirPedido(page: Page) {
-  await page.getByRole("button", { name: /^(Mi|Ver) pedido/ }).click();
+  await page.getByRole("button", { name: /^(Mi|Ver mi) pedido/ }).click();
   await expect(page.getByRole("dialog", { name: "Tu pedido" })).toBeVisible();
 }
 

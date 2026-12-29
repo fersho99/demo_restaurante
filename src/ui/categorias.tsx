@@ -16,7 +16,7 @@ export function useCategoriaActiva(ids: string[]) {
   return activa;
 }
 
-export const clasesCategoria = "shrink-0 leading-11 font-semibold whitespace-nowrap text-suave decoration-acento decoration-3 underline-offset-8 hover:text-oscuro aria-[current]:text-oscuro aria-[current]:underline";
+export const clasesCategoria = "shrink-0 leading-12 whitespace-nowrap text-suave hover:text-oscuro aria-[current]:font-bold aria-[current]:text-oscuro";
 
 /** Con muchas categorías la barra se desliza: la activa siempre queda a la vista. */
 export function BarraCategorias({ activa, className, children }: { activa?: string; className: string; children: ReactNode }) {
@@ -26,5 +26,5 @@ export function BarraCategorias({ activa, className, children }: { activa?: stri
     const e = b?.querySelector<HTMLElement>("[aria-current]");
     if (b && e) b.scrollTo({ left: e.offsetLeft - (b.clientWidth - e.offsetWidth) / 2, behavior: "smooth" });
   }, [activa]);
-  return <nav ref={barra} aria-label="Categorías" className={`flex gap-6 overflow-x-auto [scrollbar-width:none] ${className}`}>{children}</nav>;
+  return <nav ref={barra} aria-label="Categorías" className={`flex gap-5.5 overflow-x-auto [scrollbar-width:none] ${className}`}>{children}</nav>;
 }

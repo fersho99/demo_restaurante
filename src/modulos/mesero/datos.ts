@@ -12,13 +12,15 @@ export type CuentaMesa = {
   reservacion: { folio: number; nombre: string } | null;
   comensales: Persona[]; pedidos: PedidoMesa[]; cobros: CobroHecho[];
 };
-export type MesaMesero = { id: number; numero: number; nombre: string | null; mia: boolean; asignada: boolean; cuenta: CuentaMesa | null };
+/** `asientos` y `zona` faltan mientras no se aplique su migración o el dueño no los haya puesto. */
+export type MesaMesero = { id: number; numero: number; nombre: string | null; mia: boolean; asignada: boolean; cuenta: CuentaMesa | null; asientos?: number | null; zona?: string | null };
 export type Aviso = {
   id: number; mesa: number; mesa_id: number; cuenta: string | null; tipo: "abrir" | "ayuda" | "cobro"; motivo: Motivo | null; estado: "pendiente" | "en_camino";
   forma: FormaPago | null; importe: number | null; paga_con: number | null; quien: string | null; atiende: string | null; atiendo_yo: boolean; segundos: number;
 };
 export type EstadoMesero = {
-  yo: { id: string; nombre: string; encargado: boolean };
+  /** `cobra` falso: el dueño decidió que solo caja cobra. Falta mientras no se aplique su migración. */
+  yo: { id: string; nombre: string; encargado: boolean; cobra?: boolean };
   mesas: MesaMesero[];
   avisos: Aviso[];
   equipo: { id: string; nombre: string; mesas: number[] }[];
@@ -73,6 +75,7 @@ export const falloMesero = crearFallo({
   cuenta_invalida: "Esa cuenta ya no existe.",
   solicitud_cerrada: "Ese cobro ya se registró o el cliente lo canceló. Revisa la cuenta.",
   solicitud_invalida: "Ese aviso ya no existe.",
+  solo_caja: "Ahora solo caja cobra las mesas.",
   excede_saldo: "Es más de lo que falta por pagar. Revisa la cuenta.",
   saldo_pendiente: "Todavía falta cobrar una parte.",
   platillo_agotado: "Se acaba de agotar algo del pedido. Quítalo para enviarlo.",

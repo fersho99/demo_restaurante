@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { abrirPedido, agregar, continuar, irAPagar, sql, telefono, test } from "./apoyo";
+import { abrirPedido, agregar, cabeEnPantalla, continuar, irAPagar, nuevaMesa, sql, telefono, test } from "./apoyo";
 
 test.describe.configure({ mode: "serial" });
 
@@ -7,7 +7,7 @@ const revalidar = (request: import("@playwright/test").APIRequestContext) =>
   request.post("/api/revalidar", { headers: { authorization: "Bearer secreto-local-solo-para-pruebas" } });
 
 async function restablecer(request: import("@playwright/test").APIRequestContext) {
-  await sql("update negocio set version = 'avanzado', pago_anticipado = true, whatsapp = '526620000000'");
+  await sql("update negocio set version = 'avanzado', pago_anticipado = true, cobra_mesero = true, whatsapp = '526620000000'");
   await sql("update platillos set disponible = true, precio = 85 where slug = 'camotes-asados'");
   await sql("update platillos set precio = 55 where slug = 'jugo-de-naranja'");
   await revalidar(request);
@@ -141,4 +141,77 @@ test("cocina marca algo agotado y la portada lo muestra", async ({ page, browser
   }).toPass({ timeout: 10_000 });
   await hoja.getByRole("button", { name: "Ya hay, Camotes asados" }).click();
   await expect(hoja.getByRole("region", { name: "Agotados" })).toHaveCount(0);
+});
+
+test("el dueño elige que solo cobre caja", async ({ browser }) => {
+  test.setTimeout(45_000);
+  const m = await nuevaMesa();
+  const abrir = async (ruta: string, cuenta?: string, width = 390) => {
+    const page = await (await browser.newContext({ viewport: { width, height: 844 } })).newPage();
+    await page.goto(ruta);
+    if (cuenta) {
+      await page.getByLabel("Correo").fill(`${cuenta}@local.test`);
+      await page.getByLabel("Contraseña").fill("solo-en-local");
+      await page.getByRole("button", { name: "Entrar" }).click();
+    }
+    return page;
+  };
+  const foto = async (page: import("@playwright/test").Page, nombre: string) => {
+    await page.waitForTimeout(450);
+    await page.screenshot({ path: `test-results/solo-caja-${nombre}.png`, fullPage: true });
+  };
+  const [dueno, mesero, caja, ana] = await Promise.all([abrir("/panel", "dueno"), abrir("/mesero", "mesero"), abrir("/mostrador", "caja", 1280), abrir(m.ruta)]);
+
+  await dueno.getByRole("button", { name: "Mesas", exact: true }).click();
+  const cobro = dueno.getByRole("region", { name: "Cobro" });
+  await expect(cobro.getByRole("radio", { name: "Meseros y caja" })).toBeChecked();
+  await cobro.getByText("Solo caja", { exact: true }).click();
+  await expect(cobro).toContainText("Los meseros no manejan dinero");
+  await expect.poll(async () => (await sql("select cobra_mesero from negocio"))[0]).toEqual({ cobra_mesero: false });
+  await cabeEnPantalla(dueno, "main");
+  await cobro.scrollIntoViewIfNeeded();
+  await dueno.waitForTimeout(300);
+  await dueno.screenshot({ path: "test-results/solo-caja-dueno.png" });
+
+  await ana.getByRole("button", { name: "Entrar a la cuenta" }).first().click();
+  await ana.getByLabel(/nombre/i).fill("Ana");
+  await ana.getByRole("dialog").getByRole("button", { name: "Entrar a la cuenta" }).click();
+  await expect(ana.getByRole("dialog")).toHaveCount(0);
+  const [{ id }] = (await sql(`insert into pedidos (tipo_entrega, mesa_id, cuenta_id, cliente_nombre, subtotal, aviso_version, clave_cliente, estado) select 'mesa', ${m.id}, id, 'Ana', 389, 'p', gen_random_uuid(), 'entregado' from cuentas where mesa_id = ${m.id} returning id`)) as [{ id: string }];
+  await sql(`insert into pedido_partidas (pedido_id, nombre_platillo, precio_unitario, cantidad) values ('${id}', 'T-bone rebanado', 389, 1)`);
+  await ana.goto(`${m.ruta}#cuenta`);
+  await ana.reload();
+  await ana.getByRole("button", { name: "Quiero pagar" }).click();
+  const pagar = ana.getByRole("dialog", { name: "Quiero pagar" });
+  await pagar.getByText("Efectivo", { exact: true }).click();
+  await pagar.getByLabel(/Con cuánto pagas/).fill("500");
+  await foto(ana, "cliente-pagar");
+  await pagar.getByRole("button", { name: "Avisar a la caja" }).click();
+  await expect(ana.getByRole("region", { name: "Tu pago" })).toContainText("Pasa a la caja a pagar");
+  await expect(ana.getByRole("region", { name: "Tu pago" })).toContainText("Te darán $111 de cambio.");
+  await foto(ana, "cliente");
+
+  await expect(caja.locator(`[data-cuenta="${m.numero}"]`)).toContainText("Ana quiere pagar $389 en efectivo", { timeout: 9000 });
+  await expect(caja).toHaveTitle(/^\(\d+\) Mostrador$/);
+  await foto(caja, "caja");
+
+  const todas = mesero.getByRole("button", { name: "Todas", exact: true });
+  if (await todas.count()) await todas.click();
+  await expect(mesero.locator("[data-aviso='cobro']")).toHaveCount(0);
+  await mesero.getByRole("button", { name: new RegExp(`^Mesa ${m.numero},`) }).click();
+  await expect(mesero.getByText("Se paga en caja.")).toBeVisible();
+  await expect(mesero.getByRole("button", { name: /^Cobrar/ })).toHaveCount(0);
+  await foto(mesero, "mesero");
+
+  await caja.getByRole("button", { name: `Cobrar $389, mesa ${m.numero}` }).click();
+  await expect(caja.getByText("Cambio: $111")).toBeVisible();
+  await caja.getByRole("button", { name: "Ya cobré $389" }).click();
+  await expect(mesero.getByRole("button", { name: "Cerrar mesa" })).toBeVisible({ timeout: 9000 });
+  await mesero.getByRole("button", { name: "Cerrar mesa" }).click();
+  await mesero.getByRole("dialog").getByRole("button", { name: "Cerrar mesa" }).click();
+  await expect.poll(() => sql(`select 1 from cuentas where mesa_id = ${m.id} and estado = 'abierta'`)).toHaveLength(0);
+
+  await cobro.getByText("Meseros y caja", { exact: true }).click();
+  await expect.poll(async () => (await sql("select cobra_mesero from negocio"))[0]).toEqual({ cobra_mesero: true });
+  for (const p of [dueno, mesero, caja, ana]) await p.context().close();
 });

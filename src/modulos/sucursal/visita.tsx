@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton } from "@/ui/boton";
 import { enlaceMapa, type Negocio } from "./consultas";
 import { EstadoHorario, TablaHorario } from "./estado-horario";
 import { agruparHorarios, type Horario } from "./horario";
@@ -15,7 +15,7 @@ export function Visita({ negocio: n, horarios, conFoto }: { negocio: Negocio; ho
       )}
       <div className="px-5 pt-13 pb-16 md:self-center md:px-14 md:py-20">
         <h2 className="titulo-2">{n.lugar_titulo}</h2>
-        <p className="mt-3.5 mb-6 text-lg font-semibold"><EstadoHorario horarios={horarios} zona={n.zona_horaria} /></p>
+        <p className="mt-3.5 mb-6 text-lg font-bold"><EstadoHorario horarios={horarios} zona={n.zona_horaria} /></p>
         <div className="mb-8 grid gap-6 text-lg">
           <address className="not-italic">
             {[n.calle, n.colonia].filter(Boolean).join(", ")}
@@ -24,9 +24,9 @@ export function Visita({ negocio: n, horarios, conFoto }: { negocio: Negocio; ho
           </address>
           <TablaHorario grupos={agruparHorarios(horarios)} zona={n.zona_horaria} />
         </div>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex items-center gap-7">
           <Boton tono="oscuro" href={enlaceMapa(n)} target="_blank" rel="noopener">Abrir en el mapa</Boton>
-          <Boton href={`tel:+52${n.telefono}`}>Llamar</Boton>
+          <a href={`tel:+52${n.telefono}`} className={`${ACCION} text-lg`}>Llamar</a>
         </div>
       </div>
     </section>

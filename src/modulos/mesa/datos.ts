@@ -13,7 +13,8 @@ export type PartidaCuenta = { nombre: string; cantidad: number; importe: number;
 export type PedidoCuenta = { folio: number; estado: EstadoPedido; comensal: string | null; partidas: PartidaCuenta[] };
 export type Cobro = { comensal: string | null; estado: EstadoAviso; forma: FormaPago; alcance: Alcance; partes: number | null; importe: number; paga_con: number | null };
 
-type Base = { mesa: number; avisos: { tipo: "abrir" | "ayuda"; motivo: Motivo | null; estado: EstadoAviso }[] };
+/** `en_caja`: aquí los meseros no cobran, se paga en la caja. */
+type Base = { mesa: number; en_caja?: boolean; avisos: { tipo: "abrir" | "ayuda"; motivo: Motivo | null; estado: EstadoAviso }[] };
 export type Comensal = { id: string; nombre: string };
 export type Cuenta = {
   yo: string;

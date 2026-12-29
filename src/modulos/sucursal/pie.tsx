@@ -17,7 +17,7 @@ export function Pie({ negocio: n, horarios, enlaces, conPedidos }: Props) {
         <div className="min-[480px]:col-span-full lg:col-span-1">
           <Logo className="inline-block py-1 font-titulo text-3xl leading-tight">{n.nombre}</Logo>
           <p className="mt-2 max-w-[32ch] text-pretty">{n.descripcion}</p>
-          <p className="mt-1 font-semibold text-acento-en-oscuro"><EstadoHorario horarios={horarios} zona={n.zona_horaria} /></p>
+          <p className="mt-3 font-bold"><EstadoHorario horarios={horarios} zona={n.zona_horaria} /></p>
         </div>
         <nav aria-label="Pie de página">
           <ul>

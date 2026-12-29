@@ -216,6 +216,8 @@ Migración `20261223000000_reservaciones.sql`. La web llama a `crear_reservacion
 - El encargado puede editar en `negocio`: `acepta_reservaciones` (en falso se oculta la sección), `zonas_reserva` (de una a cuatro) y `reserva_texto`.
 - Se puede reservar desde hoy hasta 90 días, dentro del horario. La página ofrece cada media hora, hasta una hora antes de cerrar.
 - Desde la migración `20261230000000`, cada reservación aparta una mesa (`reservaciones.mesa_id`): la más chica donde cabe el grupo. `mesas.asientos`, `mesas.zona` y `mesas.reservable` los edita el dueño en `/panel`, y `negocio.reserva_minutos` es cuánto se aparta. Una cuenta abierta cuenta como mesa ocupada aunque pase de ese tiempo. El restaurante sigue confirmando cada reservación.
+- Desde la migración `20261231000000`, `negocio.cobra_mesero` dice si los meseros cobran o solo caja. Lo elige el dueño y lo hace cumplir la base.
+- Desde la migración `20270101000000`, `caja_gastos` guarda el efectivo que sale del cajón durante un turno. El corte lo resta de lo esperado. Nadie escribe directo en la tabla: solo por las funciones `caja_gasto` y `caja_anular_gasto`.
 - Sin asientos registrados se usa `negocio.cupo_por_hora`, que limita cuántas personas llegan por hora.
 - **Anticipo** (migración `20261225000000_anticipo_reservaciones.sql`): con `negocio.anticipo_por_persona` mayor a cero, la reservación solo se guarda si el pago simulado pasa. El encargado edita ese monto y `anticipo_texto` (condiciones); solo funciona con `es_demo`.
 - **Para el tablero:** mostrar `reservaciones.anticipo` y `pago` para descontarlo de la cuenta. El personal no puede cambiarlos.
@@ -233,7 +235,7 @@ Migración `20261224000000_pago_anticipado.sql`. **Es una simulación para el de
 
 ## Menú
 
-La primera categoría muestra dos platillos en grande y el resto en tarjetas; las de en medio se leen como carta, con la foto al pasar el cursor (en celular, en miniatura); la última va compacta.
+La primera categoría muestra un platillo en grande y el resto en renglones; las de en medio se leen como carta, con la foto al pasar el cursor (en celular, en miniatura); la última va compacta.
 
 ## Portada
 
@@ -249,6 +251,8 @@ Una sola fotografía de la mesa llena la pantalla. Al bajar, la cámara se acerc
 ### Reglas de diseño para todas las pantallas
 
 No usar: flechas en los botones, puntos entre palabras, etiquetas o pastillas arriba de los títulos, fondos crema, una palabra en cursiva en el título, destellos, todo en tarjetas, tarjetas con icono en fila, secciones numeradas, puntos verdes que parpadean, brillos borrosos detrás del título, bordes de color a la izquierda, secciones que aparecen al bajar, fondos de puntitos, datos inventados ni frases de dos palabras.
+
+Fondo blanco, sin esquinas redondas, sombras ni líneas divisorias. Una sola acción fuerte por pantalla, en una barra de orilla a orilla; las demás van como texto subrayado. En las pantallas del personal, el rojo es lo que nadie ha atendido.
 
 ## Calendario
 

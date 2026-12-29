@@ -16,10 +16,10 @@ export function Barras({ pregunta, columna, datos }: { pregunta: string; columna
       {!mayor ? <p className="mt-3 text-lg text-suave">Todavía no hay ventas.</p> : (
         <>
           <p className="mt-1.5 text-lg first-letter:uppercase" aria-live="off">{vista!.largo}: <strong className="tabular-nums">{pesos(vista!.venta)}</strong></p>
-          <ol aria-hidden className="mt-4 flex h-52 items-stretch border-b border-oscuro/25 sm:h-60" onPointerLeave={() => setTocada(undefined)}>
+          <ol aria-hidden className="mt-4 flex h-52 items-stretch sm:h-60" onPointerLeave={() => setTocada(undefined)}>
             {datos.map((d) => (
               <li key={d.id} onPointerEnter={() => setTocada(d.id)} onPointerDown={() => setTocada(d.id)} className="flex min-w-0 flex-1 items-end justify-center">
-                <span className={`block w-[62%] max-w-16 rounded-t ${d === mayor ? "bg-acento" : "bg-oscuro"} ${tocada && tocada !== d.id ? "opacity-55" : ""}`} style={{ height: `${(d.venta / mayor.venta) * 100}%`, minHeight: d.venta ? 3 : 0 }} />
+                <span className={`block w-[62%] max-w-16 ${d === mayor ? "bg-acento" : "bg-oscuro"} ${tocada && tocada !== d.id ? "opacity-55" : ""}`} style={{ height: `${(d.venta / mayor.venta) * 100}%`, minHeight: d.venta ? 3 : 0 }} />
               </li>
             ))}
           </ol>

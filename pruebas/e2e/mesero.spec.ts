@@ -22,7 +22,7 @@ const irAMesa = async (page: Page, numero: number) => {
   await page.getByRole("button", { name: new RegExp(`^Mesa ${numero},`) }).click();
   await expect(page.getByRole("heading", { name: `Mesa ${numero}`, exact: true })).toBeVisible();
 };
-const aviso = (page: Page, numero: number) => page.locator("[data-aviso]").filter({ hasText: new RegExp(`Mesa ${numero}(?!\\d)`) });
+const aviso = (page: Page, numero: number) => page.locator("[data-aviso]").filter({ hasText: new RegExp(`mesa ${numero}(?!\\d)`, "i") });
 async function cliente(browser: Browser, ruta: string) {
   const contexto = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: { "x-real-ip": `10.8.${Math.floor(Math.random() * 256)}.7` } });
   const page = await contexto.newPage();
@@ -111,7 +111,7 @@ test("de la llegada al cobro: el cliente y el mesero, cada quien en su celular",
   await h.getByLabel("Nota para Agua de piña").fill("Sin hielo");
   await cabeEnPantalla(page, "dialog[open]");
   await captura(page, "agregar");
-  await h.getByRole("button", { name: "Enviar a cocina, $49" }).click();
+  await h.getByRole("button", { name: "Enviar a cocina $49" }).click();
   await expect(h).toBeHidden();
   await expect(page.getByRole("list", { name: "Pedidos" })).toContainText("Sin hielo");
   await expect(ana.getByRole("region", { name: "Total de la mesa" })).toContainText("$438", { timeout: 8000 });

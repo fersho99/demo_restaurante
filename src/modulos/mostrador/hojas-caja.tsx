@@ -4,12 +4,11 @@ import { type FormEvent, useRef, useState } from "react";
 import { aNumero, pesos, sumar } from "@/lib/formato";
 import type { FormaPago } from "@/modulos/mesa/datos";
 import { nuevaClave } from "@/modulos/pedido/carrito";
-import { Boton } from "@/ui/boton";
+import { Boton, OPCION } from "@/ui/boton";
 import { atributos, Campo, Falla, Hoja } from "@/ui/hoja";
-import { Diferencia } from "./caja";
-import type { CobroCaja, CuentaCaja, PedidoCaja, Turno } from "./datos";
+import { cuadre } from "./caja";
+import { type CobroCaja, type CuentaCaja, enCajon, type Gasto, type PedidoCaja, type Turno } from "./datos";
 import type { Mostrador } from "./pantalla";
-import { OPCION } from "./piezas";
 
 type Comun = { abierta: boolean; onCerrar: () => void; mostrador: Mostrador };
 
@@ -45,26 +44,34 @@ export function HojaCobro({ abierta, onCerrar, mostrador, cuenta: c, pedido: p }
     mostrador.avisar({ texto: `Cobraste ${pesos(importe)}, ${p ? `pedido ${p.folio}` : `mesa ${c.mesa}`}.${forma === "efectivo" && cambio ? ` Da ${pesos(cambio)} de cambio.` : ""}` });
   }
   return (
-    <Hoja abierta={abierta} titulo={p ? `Cobrar el pedido ${p.folio}` : `Cobrar la mesa ${c.mesa}`} onCerrar={onCerrar}>
-      <form onSubmit={enviar} noValidate className="grid gap-6">
-        {p ? <p className="flex items-baseline justify-between gap-4 text-xl font-bold"><span className="min-w-0 break-words">{p.nombre}</span><span className="tabular-nums">{pesos(p.total)}</span></p> : (
-          <fieldset className="grid min-w-0 gap-2">
-            <legend className="mb-2 font-semibold">¿Qué te pagan?</legend>
+    <Hoja abierta={abierta} titulo={p ? `Cobrar el pedido ${p.folio}` : `Cobrar la mesa ${c.mesa}`} onCerrar={onCerrar}
+      pie={(
+        <>
+          <Falla>{error}</Falla>
+          <p className="text-suave">Regístralo cuando ya tengas el dinero o la terminal lo apruebe.</p>
+          <Boton barra type="submit" form="f-cobro" disabled={mostrador.ocupado}>{mostrador.ocupado ? "Registrando" : <><span>Ya cobré</span><span className="tabular-nums">{pesos(importe)}</span></>}</Boton>
+        </>
+      )}
+    >
+      <form id="f-cobro" onSubmit={enviar} noValidate className="grid gap-6">
+        {p ? <p className="flex items-baseline justify-between gap-4 text-[1.875rem] leading-tight font-bold"><span className="min-w-0 break-words">{p.nombre}</span><span className="tabular-nums">{pesos(p.total)}</span></p> : (
+          <fieldset className="grid min-w-0">
+            <legend className="mb-2 font-bold">¿Qué te pagan?</legend>
             {[...c.piden.map((s) => ({ id: String(s.id), nombre: `Lo de ${s.quien ?? "la mesa"}`, debe: s.importe as number | null })), { id: "todo", nombre: c.cobrado || c.anticipo ? "Todo lo que falta" : "Toda la cuenta", debe: c.saldo }, { id: "otra", nombre: "Otra cantidad", debe: null }].map((o) => (
-              <label key={o.id} className={OPCION}>
+              <label key={o.id} className={`${OPCION} justify-between font-semibold`}>
                 <input type="radio" name="que-caja" checked={que === o.id} onChange={() => { setQue(o.id); tocar(); const s = c.piden.find((x) => String(x.id) === o.id); if (s) setForma(s.forma); }} className="sr-only" />
                 <span className="min-w-0 break-words">{o.nombre}</span>
                 {o.debe !== null && <span className="tabular-nums">{pesos(o.debe)}</span>}
               </label>
             ))}
-            {que === "otra" && <input className="campo" aria-label="Cantidad a cobrar" {...DINERO} placeholder={`Hasta ${pesos(c.saldo)}`} value={otra} onChange={(e) => { setOtra(e.target.value); tocar(); }} />}
+            {que === "otra" && <input className="campo mt-3" aria-label="Cantidad a cobrar" {...DINERO} placeholder={`Hasta ${pesos(c.saldo)}`} value={otra} onChange={(e) => { setOtra(e.target.value); tocar(); }} />}
           </fieldset>
         )}
         <fieldset className="min-w-0">
-          <legend className="mb-2 font-semibold">¿Con qué?</legend>
-          <div className="grid grid-cols-2 gap-2.5">
+          <legend className="mb-2 font-bold">¿Con qué?</legend>
+          <div className="grid grid-cols-2">
             {(["efectivo", "tarjeta"] as const).map((f) => (
-              <label key={f} className={`${OPCION} justify-center`}>
+              <label key={f} className={`${OPCION} justify-center font-semibold`}>
                 <input type="radio" name="forma-caja" checked={forma === f} onChange={() => { setForma(f); tocar(); }} className="sr-only" />
                 {f === "efectivo" ? "Efectivo" : "Tarjeta"}
               </label>
@@ -74,14 +81,9 @@ export function HojaCobro({ abierta, onCerrar, mostrador, cuenta: c, pedido: p }
         {forma === "efectivo" && (
           <div>
             <Campo id="caja-recibe" etiqueta="¿Cuánto te dan? (opcional)"><input {...atributos("caja-recibe")} {...DINERO} value={recibe} onChange={(e) => { setRecibe(e.target.value); setError(""); }} /></Campo>
-            {cambio !== null && cambio >= 0 && importe > 0 && <p role="status" className="mt-3 text-xl font-bold">Cambio: {pesos(cambio)}</p>}
+            {cambio !== null && cambio >= 0 && importe > 0 && <p role="status" className="mt-3 text-[1.875rem] leading-tight font-bold">Cambio: {pesos(cambio)}</p>}
           </div>
         )}
-        <Falla>{error}</Falla>
-        <div className="grid gap-3">
-          <Boton type="submit" disabled={mostrador.ocupado} className="w-full">{mostrador.ocupado ? "Registrando" : `Ya cobré ${pesos(importe)}`}</Boton>
-          <p className="text-center text-suave">Regístralo cuando ya tengas el dinero o la terminal lo apruebe.</p>
-        </div>
       </form>
     </Hoja>
   );
@@ -98,10 +100,9 @@ export function HojaAbrir({ abierta, onCerrar, mostrador }: Comun) {
     onCerrar();
   }
   return (
-    <Hoja abierta={abierta} titulo="Abrir caja" onCerrar={onCerrar}>
-      <form onSubmit={enviar} noValidate className="grid gap-6">
+    <Hoja abierta={abierta} titulo="Abrir caja" onCerrar={onCerrar} pie={<Boton barra type="submit" form="f-abrir" disabled={mostrador.ocupado}>Abrir caja</Boton>}>
+      <form id="f-abrir" onSubmit={enviar} noValidate className="grid gap-6">
         <Campo id="fondo" etiqueta="¿Cuánto efectivo hay en el cajón?" falla={error}><input {...atributos("fondo", error)} {...DINERO} value={fondo} onChange={(e) => { setFondo(e.target.value); setError(""); }} /></Campo>
-        <Boton type="submit" disabled={mostrador.ocupado} className="w-full">Abrir caja</Boton>
       </form>
     </Hoja>
   );
@@ -113,7 +114,7 @@ export function HojaCorte({ abierta, onCerrar, mostrador, turno: t }: Comun & { 
   const [nota, setNota] = useState("");
   const [error, setError] = useState("");
   const completo = esCantidad(efectivo) && esCantidad(tarjeta);
-  const diferencia = sumar([centavos(efectivo), centavos(tarjeta), -t.fondo, -t.efectivo, -t.tarjeta]);
+  const diferencia = sumar([centavos(efectivo), centavos(tarjeta), -enCajon(t), -t.tarjeta]);
   async function enviar(e: FormEvent) {
     e.preventDefault();
     if (!completo) return setError("Escribe las dos cantidades. Si no hubo, pon 0.");
@@ -123,23 +124,26 @@ export function HojaCorte({ abierta, onCerrar, mostrador, turno: t }: Comun & { 
     mostrador.avisar({ texto: "Corte guardado. La caja quedó cerrada." });
   }
   return (
-    <Hoja abierta={abierta} titulo="Hacer corte" onCerrar={onCerrar}>
-      <form onSubmit={enviar} noValidate className="grid gap-6">
+    <Hoja abierta={abierta} titulo="Hacer corte" onCerrar={onCerrar}
+      pie={(
+        <>
+          <Falla>{error}</Falla>
+          <p className="text-suave">Es un control interno, no una factura. El corte no se puede cambiar después.</p>
+          <Boton barra type="submit" form="f-corte" disabled={mostrador.ocupado}>Guardar el corte</Boton>
+        </>
+      )}
+    >
+      <form id="f-corte" onSubmit={enviar} noValidate className="grid gap-6">
         <p className="text-lg">Cuenta el cajón y revisa la terminal. Después compara con lo registrado.</p>
         <Campo id="corte-efectivo" etiqueta="Efectivo en el cajón"><input {...atributos("corte-efectivo")} {...DINERO} value={efectivo} onChange={(e) => { setEfectivo(e.target.value); setError(""); }} /></Campo>
         <Campo id="corte-tarjeta" etiqueta="Total en la terminal"><input {...atributos("corte-tarjeta")} {...DINERO} value={tarjeta} onChange={(e) => { setTarjeta(e.target.value); setError(""); }} /></Campo>
         {completo && (
-          <div role="status" className="rounded-xl bg-niebla p-5 text-lg">
-            <p>Debe haber {pesos(sumar([t.fondo, t.efectivo]))} en efectivo y {pesos(t.tarjeta)} en la terminal.</p>
-            <Diferencia monto={diferencia} />
+          <div role="status" className="grid gap-1.5 text-lg">
+            <p className={`text-[2.375rem] leading-[1.05] font-bold tracking-[-.02em] ${diferencia < 0 ? "text-error" : ""}`}>{cuadre(diferencia)}</p>
+            <p>Debe haber {pesos(enCajon(t))} en efectivo y {pesos(t.tarjeta)} en la terminal.{!!t.gastado && ` Ya se restaron ${pesos(t.gastado)} de gastos.`}</p>
           </div>
         )}
         <Campo id="corte-nota" etiqueta="Nota (opcional)"><input {...atributos("corte-nota")} maxLength={300} value={nota} onChange={(e) => setNota(e.target.value)} /></Campo>
-        <Falla>{error}</Falla>
-        <div className="grid gap-3">
-          <Boton type="submit" disabled={mostrador.ocupado} className="w-full">Guardar el corte</Boton>
-          <p className="text-suave">Es un control interno, no una factura. El corte no se puede cambiar después.</p>
-        </div>
       </form>
     </Hoja>
   );
@@ -154,12 +158,59 @@ export function HojaAnular({ abierta, onCerrar, mostrador, cobro: c }: Comun & {
     mostrador.avisar({ texto: `Cobro de ${pesos(c.importe)} anulado.` });
   }
   return (
-    <Hoja abierta={abierta} titulo="Anular cobro" onCerrar={onCerrar}>
-      <div className="grid gap-5">
-        <p className="text-lg">Se quita el cobro de {pesos(c.importe)} de {c.mesa ? `la mesa ${c.mesa}` : `el pedido ${c.pedido}`} y vuelve a quedar por cobrar. El dueño lo ve en su panel.</p>
-        <Falla>{error}</Falla>
-        <Boton disabled={mostrador.ocupado} onClick={() => void anular()} className="w-full">Anular el cobro</Boton>
-      </div>
+    <Hoja abierta={abierta} titulo="Anular cobro" onCerrar={onCerrar} pie={<><Falla>{error}</Falla><Boton barra disabled={mostrador.ocupado} onClick={() => void anular()}>Anular el cobro</Boton></>}>
+      <p className="text-lg">Se quita el cobro de {pesos(c.importe)} de {c.mesa ? `la mesa ${c.mesa}` : `el pedido ${c.pedido}`} y vuelve a quedar por cobrar. El dueño lo ve en su panel.</p>
+    </Hoja>
+  );
+}
+
+/** Solo lo que sale del cajón en efectivo: gas, hielo, propinas. */
+export function HojaGasto({ abierta, onCerrar, mostrador, turno: t }: Comun & { turno: Turno }) {
+  const [importe, setImporte] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [fallas, setFallas] = useState<{ importe?: string; motivo?: string }>({});
+  const [error, setError] = useState("");
+  const clave = useRef("");
+  const sale = esCantidad(importe) ? centavos(importe) : 0;
+  const queda = sumar([enCajon(t), -sale]);
+  const tocar = () => { clave.current = ""; setError(""); setFallas({}); };
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    const f = { importe: sale <= 0 ? "Escribe cuánto salió." : queda < 0 ? `En el cajón solo debe haber ${pesos(enCajon(t))}.` : undefined, motivo: motivo.trim().length < 2 ? "Escribe en qué se gastó." : undefined };
+    setFallas(f);
+    if (f.importe || f.motivo) return;
+    clave.current ||= nuevaClave();
+    const r = await mostrador.hacer("caja_gasto", { datos: { clave: clave.current, importe: sale, motivo } });
+    if (!r.ok) return setError(r.mensaje);
+    onCerrar();
+    mostrador.avisar({ texto: `Gasto registrado. En el cajón deben quedar ${pesos(queda)}.` });
+  }
+  return (
+    <Hoja
+      abierta={abierta} titulo="Registrar gasto" onCerrar={onCerrar}
+      pie={<><Falla>{error}</Falla><p className="text-suave">Queda con tu nombre y el dueño lo ve en su panel.</p><Boton barra type="submit" form="f-gasto" disabled={mostrador.ocupado}>{mostrador.ocupado ? "Guardando" : "Guardar gasto"}</Boton></>}
+    >
+      <form id="f-gasto" onSubmit={enviar} noValidate className="grid gap-6">
+        <Campo id="gasto-importe" etiqueta="¿Cuánto salió del cajón?" falla={fallas.importe}><input {...atributos("gasto-importe", fallas.importe)} {...DINERO} value={importe} onChange={(e) => { setImporte(e.target.value); tocar(); }} /></Campo>
+        <Campo id="gasto-motivo" etiqueta="¿En qué se gastó?" falla={fallas.motivo}><input {...atributos("gasto-motivo", fallas.motivo)} autoComplete="off" maxLength={80} placeholder="Gas" value={motivo} onChange={(e) => { setMotivo(e.target.value); tocar(); }} /></Campo>
+        {sale > 0 && queda >= 0 && <p role="status" className="text-lg">En el cajón deben quedar <b>{pesos(queda)}</b>.</p>}
+      </form>
+    </Hoja>
+  );
+}
+
+export function HojaAnularGasto({ abierta, onCerrar, mostrador, gasto: g }: Comun & { gasto: Gasto }) {
+  const [error, setError] = useState("");
+  async function anular() {
+    const r = await mostrador.hacer("caja_anular_gasto", { p_gasto: g.id });
+    if (!r.ok) return setError(r.mensaje);
+    onCerrar();
+    mostrador.avisar({ texto: `Gasto de ${pesos(g.importe)} anulado.` });
+  }
+  return (
+    <Hoja abierta={abierta} titulo="Anular gasto" onCerrar={onCerrar} pie={<><Falla>{error}</Falla><Boton barra disabled={mostrador.ocupado} onClick={() => void anular()}>Anular el gasto</Boton></>}>
+      <p className="text-lg">Los {pesos(g.importe)} de {g.motivo} vuelven a contar en el cajón. El gasto se queda en la lista como anulado, con tu nombre.</p>
     </Hoja>
   );
 }

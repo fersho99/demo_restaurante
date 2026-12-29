@@ -6,7 +6,7 @@ import { Agregar } from "@/modulos/pedido";
 import type { Negocio } from "@/modulos/sucursal/consultas";
 import { EstadoHorario } from "@/modulos/sucursal/estado-horario";
 import type { Horario } from "@/modulos/sucursal/horario";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton } from "@/ui/boton";
 import { destacadosDe } from "./destacados";
 import type { Parada } from "./encuadre";
 import css from "./portada.module.css";
@@ -54,20 +54,20 @@ export function Portada({ negocio: n, foto, platillos, horarios, conReservas }: 
           </h1>
           <div className="my-4 text-lg leading-snug min-[900px]:my-0">
             <p className="max-w-[32ch] min-[900px]:max-w-none">{n.descripcion}</p>
-            <p className="font-semibold text-acento-en-oscuro"><EstadoHorario horarios={horarios} zona={n.zona_horaria} /></p>
+            <p className="font-bold"><EstadoHorario horarios={horarios} zona={n.zona_horaria} /></p>
           </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Boton href="#menu" className="flex-1 px-4 whitespace-nowrap min-[900px]:flex-none min-[900px]:px-7">Ver el menú</Boton>
-            <Boton href={conReservas ? "#reservar" : "#visita"} tono="claro" className="flex-1 px-4 whitespace-nowrap min-[900px]:flex-none min-[900px]:px-7">{conReservas ? "Reservar mesa" : "Cómo llegar"}</Boton>
+          <div className="flex items-center gap-7">
+            <Boton href="#menu" className="px-8 whitespace-nowrap">Ver el menú</Boton>
+            <a href={conReservas ? "#reservar" : "#visita"} className={`${ACCION} text-lg whitespace-nowrap`}>{conReservas ? "Reservar mesa" : "Cómo llegar"}</a>
           </div>
         </div>
         {destacados.map((p, i) => (
           <article key={p.id} data-plato={i} className={`${css.plato} ${i % 2 ? "" : css.platoDer}`}>
             <h2 className="font-titulo text-[clamp(2rem,5.2vw,4.75rem)] leading-none text-balance">{p.nombre}</h2>
             <p className="mt-3 mb-4 max-w-[36ch] text-lg leading-snug">{p.descripcion}</p>
-            <div className="flex items-center gap-5">
-              <span className="text-[1.625rem] font-semibold"><Precio inicial={p} /></span>
-              <Agregar platillo={p} tono="acento" />
+            <div className="flex items-center gap-7 text-lg">
+              <span className="font-titulo text-[2.125rem] leading-none"><Precio inicial={p} /></span>
+              <Agregar platillo={p} enFoto />
             </div>
           </article>
         ))}

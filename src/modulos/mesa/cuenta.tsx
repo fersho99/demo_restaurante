@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { pesos, sumar } from "@/lib/formato";
 import type { EstadoPedido } from "@/modulos/pedido/datos";
-import { Boton } from "@/ui/boton";
+import { ACCION, Boton } from "@/ui/boton";
 import { cancelarCobro } from "./acciones";
 import type { Cobro, EstadoUnido, PartidaCuenta } from "./datos";
 import { Encabezado } from "./encabezado";
@@ -28,10 +28,10 @@ export function CuentaMesa({ codigo, mesa, cuenta: c, noticia, onPagar, onReserv
     <>
       <Encabezado titulo="Mi cuenta" mesa={c.mesa} angosto />
       <div className="mx-auto grid max-w-[680px] gap-9 px-5 pt-4">
-        {noticia && <p role="status" className="rounded-xl bg-oscuro p-4 text-lg font-semibold text-white">{noticia}</p>}
-        {mio && <CobroPedido codigo={codigo} mesa={mesa} cobro={mio} />}
+        {noticia && <p role="status" className="-mx-5 bg-oscuro px-5 py-4 text-lg font-bold text-white">{noticia}</p>}
+        {mio && <CobroPedido codigo={codigo} mesa={mesa} cobro={mio} enCaja={!!c.en_caja} />}
         {c.cobros.filter((x) => x !== mio).map((x, i) => (
-          <p key={i} className="-mb-4 rounded-xl bg-niebla p-4">{c.comensales.find((p) => p.id === x.comensal)?.nombre ?? "Alguien"} va a pagar {pesos(x.importe)} {x.forma === "efectivo" ? "en efectivo" : "con tarjeta"}.</p>
+          <p key={i} className="-mb-4 text-lg leading-snug">{c.comensales.find((p) => p.id === x.comensal)?.nombre ?? "Alguien"} va a pagar {pesos(x.importe)} {x.forma === "efectivo" ? "en efectivo" : "con tarjeta"}.</p>
         ))}
         {!renglones.length && (
           <div className="grid justify-items-start gap-5 pt-4">
@@ -42,7 +42,7 @@ export function CuentaMesa({ codigo, mesa, cuenta: c, noticia, onPagar, onReserv
         {personas.map((p) => <Grupo key={p.id} nombre={p.id === c.yo ? `${p.nombre} (tú)` : p.nombre} renglones={propios(p.id)} />)}
         {comunes.length > 0 && <Grupo nombre="Para compartir" renglones={comunes} />}
         {renglones.length > 0 && (
-          <section aria-label="Total de la mesa" className="grid gap-2 rounded-2xl bg-white p-5 text-lg shadow-suave">
+          <section aria-label="Total de la mesa" className="grid gap-1.5 text-lg">
             <Fila nombre="Total de la mesa" valor={pesos(c.total)} />
             {c.reservacion && c.anticipo > 0 && <Fila nombre={`Anticipo de la reservación ${c.reservacion.folio}`} valor={`−${pesos(c.anticipo)}`} />}
             {c.cobrado > 0 && <Fila nombre="Ya pagado" valor={`−${pesos(c.cobrado)}`} />}
@@ -50,12 +50,14 @@ export function CuentaMesa({ codigo, mesa, cuenta: c, noticia, onPagar, onReserv
             {c.comensales.length > 1 && c.saldo > 0 && <Fila nombre="Te toca a ti" valor={pesos(c.mio)} fuerte={!c.anticipo && !c.cobrado} />}
           </section>
         )}
-        <div className="grid gap-2.5">
-          {libre && !mio && <Boton onClick={onPagar} className="w-full">Quiero pagar</Boton>}
-          {renglones.length > 0 && <Boton href="#menu" tono="oscuro" className="w-full">Pedir algo más</Boton>}
-          {!c.reservacion && !c.cobrado && <button type="button" onClick={onReservacion} className="min-h-11 underline underline-offset-5">Tengo una reservación</button>}
+        <div className="grid gap-4">
+          {libre && !mio && <Boton onClick={onPagar} className="orilla">Quiero pagar</Boton>}
+          <div className="flex flex-wrap justify-between gap-x-6">
+            {renglones.length > 0 && <a href="#menu" className={`${ACCION} text-lg`}>Pedir algo más</a>}
+            {!c.reservacion && !c.cobrado && <button type="button" onClick={onReservacion} className={`${ACCION} text-lg`}>Tengo una reservación</button>}
+          </div>
         </div>
-        {c.reservacion && <p className="-mt-4 text-center text-suave">Reservación {c.reservacion.folio} a nombre de {c.reservacion.nombre}.</p>}
+        {c.reservacion && <p className="-mt-4 text-suave">Reservación {c.reservacion.folio} a nombre de {c.reservacion.nombre}.</p>}
       </div>
     </>
   );
@@ -64,7 +66,7 @@ export function CuentaMesa({ codigo, mesa, cuenta: c, noticia, onPagar, onReserv
 function Grupo({ nombre, renglones }: { nombre: string; renglones: Renglon[] }) {
   return (
     <section aria-label={nombre}>
-      <h2 className="mb-3 flex items-baseline justify-between gap-4 text-xl font-bold">
+      <h2 className="mb-3 flex items-baseline justify-between gap-4 text-2xl leading-tight font-bold">
         <span className="min-w-0 break-words">{nombre}</span>
         <span className="tabular-nums">{pesos(sumar(renglones.filter((r) => r.estado !== "cancelado").map((r) => r.importe)))}</span>
       </h2>
@@ -74,7 +76,7 @@ function Grupo({ nombre, renglones }: { nombre: string; renglones: Renglon[] }) 
             <span className="min-w-0">
               <span className={r.estado === "cancelado" ? "line-through" : ""}>{r.cantidad > 1 && `${r.cantidad} x `}{r.nombre}</span>
               {r.notas && <span className="block break-words text-suave">{r.notas}</span>}
-              <span className={`block ${r.estado === "en_cocina" || r.estado === "listo" ? "font-semibold text-acento-fuerte" : "text-suave"}`}>{ESTADOS[r.estado]}</span>
+              <span className={`block ${r.estado === "en_cocina" || r.estado === "listo" ? "font-bold text-acento" : "text-suave"}`}>{ESTADOS[r.estado]}</span>
             </span>
             <span className={`tabular-nums ${r.estado === "cancelado" ? "line-through" : ""}`}>{pesos(r.importe)}</span>
           </li>
@@ -85,10 +87,10 @@ function Grupo({ nombre, renglones }: { nombre: string; renglones: Renglon[] }) 
 }
 
 const Fila = ({ nombre, valor, fuerte = false }: { nombre: string; valor: string; fuerte?: boolean }) => (
-  <p className={`flex justify-between gap-4 ${fuerte ? "mt-1 text-xl font-bold" : ""}`}><span>{nombre}</span><span className="tabular-nums">{valor}</span></p>
+  <p className={`flex items-baseline justify-between gap-4 ${fuerte ? "mt-1.5 font-titulo text-[1.875rem] leading-[1.05]" : ""}`}><span>{nombre}</span><span className="tabular-nums">{valor}</span></p>
 );
 
-function CobroPedido({ codigo, mesa, cobro: c }: { codigo: string; mesa: Mesa; cobro: Cobro }) {
+function CobroPedido({ codigo, mesa, cobro: c, enCaja }: { codigo: string; mesa: Mesa; cobro: Cobro; enCaja: boolean }) {
   const [error, setError] = useState("");
   const enCamino = c.estado === "en_camino";
   async function cancelar() {
@@ -96,12 +98,12 @@ function CobroPedido({ codigo, mesa, cobro: c }: { codigo: string; mesa: Mesa; c
     setError(r.ok ? "" : r.mensaje);
   }
   return (
-    <section aria-label="Tu pago" className="rounded-2xl bg-oscuro p-5 text-white">
-      <p role="status" className="font-titulo text-2xl leading-tight">
-        {enCamino ? (c.forma === "tarjeta" ? "Tu mesero va en camino con la terminal" : "Tu mesero va en camino") : "Avisamos a tu mesero"}
+    <section aria-label="Tu pago" className="-mx-5 bg-oscuro p-5 text-white [&_[role=alert]]:text-white">
+      <p role="status" className="font-titulo text-[1.875rem] leading-[1.05]">
+        {enCaja ? "Pasa a la caja a pagar" : enCamino ? (c.forma === "tarjeta" ? "Tu mesero va en camino con la terminal" : "Tu mesero va en camino") : "Avisamos a tu mesero"}
       </p>
-      <p className="mt-2 text-lg">Vas a pagar {pesos(c.importe)} {c.forma === "efectivo" ? "en efectivo" : "con tarjeta"}{c.paga_con ? `, con ${pesos(c.paga_con)}. Te llevan ${pesos(sumar([c.paga_con, -c.importe]))} de cambio.` : "."}</p>
-      {!enCamino && <button type="button" onClick={cancelar} disabled={mesa.ocupado} className="mt-1 min-h-11 underline underline-offset-5 disabled:opacity-60">Cambiar o cancelar</button>}
+      <p className="mt-2 text-lg">Vas a pagar {pesos(c.importe)} {c.forma === "efectivo" ? "en efectivo" : "con tarjeta"}{c.paga_con ? `, con ${pesos(c.paga_con)}. ${enCaja ? "Te darán" : "Te llevan"} ${pesos(sumar([c.paga_con, -c.importe]))} de cambio.` : "."}</p>
+      {!enCamino && <button type="button" onClick={cancelar} disabled={mesa.ocupado} className={`${ACCION} mt-2`}>Cambiar o cancelar</button>}
       <Falla>{error}</Falla>
     </section>
   );

@@ -29,8 +29,8 @@ export function Entrada<E>({ negocio, titulo, motivo, entrar, onEntrar }: Props<
   return (
     <main className="mx-auto grid min-h-svh max-w-md content-center gap-8 px-5 py-10">
       <div>
-        <p className="font-titulo text-xl">{negocio}</p>
-        <h1 className="titulo-2 mt-2">{titulo}</h1>
+        <p className="text-lg">{negocio}</p>
+        <h1 className="mt-2 text-[2.75rem] leading-[1.02] font-bold tracking-[-.02em]">{titulo}</h1>
       </div>
       <form onSubmit={enviar} className="grid gap-5">
         <Campo id="correo" etiqueta="Correo">
@@ -40,7 +40,7 @@ export function Entrada<E>({ negocio, titulo, motivo, entrar, onEntrar }: Props<
           <input {...atributos("clave")} name="clave" type="password" autoComplete="current-password" required />
         </Campo>
         <Falla>{error}</Falla>
-        <Boton type="submit" disabled={ocupado} className="w-full">{ocupado ? "Entrando" : "Entrar"}</Boton>
+        <Boton type="submit" disabled={ocupado} className="orilla">{ocupado ? "Entrando" : "Entrar"}</Boton>
       </form>
       <p className="text-suave">Si no tienes cuenta u olvidaste la contraseña, pídela al encargado.</p>
     </main>

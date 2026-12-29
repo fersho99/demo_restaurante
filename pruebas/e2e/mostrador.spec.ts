@@ -32,7 +32,7 @@ test("cada quien ve solo su parte", async ({ page, request }) => {
   await page.getByRole("button", { name: "Iván" }).click();
   await page.getByRole("button", { name: "Salir de esta cuenta" }).click();
   await entrar(page, "caja");
-  await expect(page.getByRole("heading", { name: "Caja", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /por cobrar$/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Recepción/ })).toHaveCount(0);
 });
 
@@ -147,7 +147,32 @@ test("caja: abre, cobra una mesa y un pedido, y hace el corte", async ({ page })
   await expect(page.getByRole("dialog").getByText("Si está vacío, pon 0")).toBeVisible();
   await page.getByLabel("¿Cuánto efectivo hay en el cajón?").fill("1,000");
   await page.getByRole("dialog").getByRole("button", { name: "Abrir caja" }).click();
-  await expect(page.getByRole("heading", { name: "Este turno" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "En el cajón debe haber" })).toBeVisible();
+
+  // Un gasto baja lo que debe haber; al anularlo, vuelve. Los dos quedan en la lista.
+  const cajon = page.locator("[data-cajon]");
+  const enCajon = async () => Number((await cajon.textContent())!.replace(/[^\d.]/g, ""));
+  await page.getByRole("button", { name: "Registrar gasto" }).click();
+  const gasto = page.getByRole("dialog", { name: "Registrar gasto" });
+  await gasto.getByRole("button", { name: "Guardar gasto" }).click();
+  for (const t of ["Escribe cuánto salió.", "Escribe en qué se gastó."]) await expect(gasto.getByText(t)).toBeVisible();
+  await gasto.getByLabel("¿Cuánto salió del cajón?").fill("99,000");
+  await gasto.getByLabel("¿En qué se gastó?").fill("Gas");
+  await gasto.getByRole("button", { name: "Guardar gasto" }).click();
+  await expect(gasto.getByText(/En el cajón solo debe haber/)).toBeVisible();
+  await gasto.getByLabel("¿Cuánto salió del cajón?").fill("200");
+  await captura(page, "gasto");
+  await cabeEnPantalla(page, "dialog[open]");
+  const antes = await enCajon();
+  await gasto.getByRole("button", { name: "Guardar gasto" }).click();
+  await expect(page.getByText(/^Gasto registrado/)).toBeVisible();
+  await expect.poll(enCajon).toBeLessThan(antes);
+  await page.getByText(/^Ver cobros y gastos/).click();
+  await page.getByRole("button", { name: "Anular el gasto de $200, Gas" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Anular el gasto" }).click();
+  await expect(page.getByText(/lo anuló/)).toBeVisible();
+  await expect.poll(enCajon).toBeGreaterThanOrEqual(antes);
+  expect((await sql("select importe::int, motivo, anulado_en is not null anulado from caja_gastos"))).toEqual([{ importe: 200, motivo: "Gas", anulado: true }]);
 
   await page.getByRole("button", { name: `Cobrar $389, mesa ${mesa.numero}` }).click();
   await page.getByRole("dialog").getByText("Efectivo", { exact: true }).click();

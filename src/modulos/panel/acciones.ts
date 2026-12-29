@@ -21,5 +21,7 @@ export async function salirPanel() {
 export async function hacer(accion: Accion): Promise<ResultadoPanel> {
   const r = esquemaAccion.safeParse(accion);
   if (!r.success) return falloPanel("datos_invalidos");
-  return r.data.tipo === "mesa" ? llamar("panel_guardar_mesa", { datos: r.data.datos }) : llamar("panel_apartar", { p_minutos: r.data.minutos });
+  const a = r.data;
+  if (a.tipo === "mesa") return llamar("panel_guardar_mesa", { datos: a.datos });
+  return a.tipo === "cobro" ? llamar("panel_cobro", { p_mesero: a.mesero }) : llamar("panel_apartar", { p_minutos: a.minutos });
 }
